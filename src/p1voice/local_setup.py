@@ -1,6 +1,6 @@
 # [AI] Reproducible setup of the two previously reviewed research sources. [/AI]
 from __future__ import annotations
-import csv,hashlib,io,json,os,shutil,subprocess,sys,urllib.request
+import csv,hashlib,io,json,os,shutil,subprocess,sys,urllib.request,zipfile
 from pathlib import Path
 from .manifest import sha256_file
 
@@ -14,7 +14,8 @@ EN_REV="f539967cc94ed5f098be36a06c4fb5ec582936ab"
 EN_SPEAKERS=("speaker_050","speaker_001")
 PLAN_URL="https://raw.githubusercontent.com/kzhou-cloud/voice-cloning-public/0c7fd6a748db0bfc5db32541a28bdb2b6432755d/data/generation_plan.csv"
 PLAN_SHA="1ba972d673ea96961a401097993a8cbd689f1d072c9ed37850d35db2b5c519f2"
-DATA_LABELS={"de":"Thorsten-Voice (German)","en":"Voice Cloning is Style Transfer (English)"}
+DATA_LABELS={"de":"Thorsten-Voice (German)","en":"AlephTTS (English, CC0)"}
+BUNDLE_SHA={"de":"5c5385811d8c6695ebbb6d85092d9583af6f77aaef6ae04b430f6c06348facc1","en":"f2b1a511b0413e2751b57a005af32b34de0b54efe7eb3d2f7936480aa85475c5"}
 
 def reviewed_shard(entries):
     matches=[]
@@ -83,54 +84,22 @@ def download_file(repo,revision,path,target,*,dataset=False,token=None,expected_
 
 def setup_dataset(ws,language,progress=print,token=None):
     ws=Path(ws).resolve();ws.mkdir(parents=True,exist_ok=True)
-    if language=="de":
-        import random,requests
-        from urllib.parse import urlparse
-        from concurrent.futures import ThreadPoolExecutor
-        dest=ws/"datasets"/"de";dest.mkdir(parents=True,exist_ok=True)
-        progress("Reading pinned German recording metadata")
-        query={"dataset":DATASET,"config":"TV-2021.02-Neutral","split":"train"}
-        response=requests.get("https://datasets-server.huggingface.co/first-rows",params=query,timeout=60)
-        response.raise_for_status()
-        source=response.json()["rows"]
-        # The small first-rows endpoint provides individually addressable original
-        # clips. This avoids downloading or decoding a 462 MB Parquet shard.
-        candidates=[q for q in source if q["row"].get("microphone")=="good_rodePodcaster" and q["row"].get("style")=="neutral"]
-        if len(candidates)<32:raise RuntimeError("Not enough matching microphone/neutral clips.")
-        chosen=random.Random(42).sample(candidates,32)
-        evidence=dest/"permission_review.md"
-        evidence.write_text("[AI] Previously reviewed public German research source: voluntary adult speech donation for TTS and research, CC0. Source asset URLs carry the pinned revision. Noncommercial research tests only, no external inference APIs.\nhttps://zenodo.org/records/5525342\nhttps://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/\nhttps://www.thorsten-voice.de/en/about/\n",encoding="utf-8")
-        audio=dest/"originals";audio.mkdir(exist_ok=True)
-        def acquire(index_and_row):
-            idx,entry=index_and_row;r=entry["row"];url=r["audio"][0]["src"]
-            parsed=urlparse(url)
-            if parsed.scheme!="https" or parsed.hostname!="datasets-server.huggingface.co" or DATA_REV not in parsed.path:raise RuntimeError("Unexpected dataset source revision.")
-            path=audio/f"thorsten-{entry['row_idx']}.wav"
-            rr=requests.get(url,timeout=(15,60));rr.raise_for_status()
-            if rr.content[:4] not in (b"RIFF",b"RF64"):raise RuntimeError("Original audio is not WAV.")
-            path.write_bytes(rr.content)
-            return dict(uid=path.stem,dataset="thorsten-neutral-2021",speaker_id="donor-de-01",language="de",split="reference" if idx<24 else "evaluation",audio=str(path.relative_to(dest)),transcript=r["text"],sha256=sha256_file(path),source_url=f"https://huggingface.co/datasets/{DATASET}/tree/{DATA_REV}",license="CC0; affirmative speech-synthesis and research donation",kind="human",consent=dict(voice_cloning=True,research=True,adult=True,withdrawn=False,license_allows_cloning=True,evidence_file=evidence.name,evidence_sha256=sha256_file(evidence),authorized_hosted_providers=[]))
-        progress("Downloading 32 original recordings (24 reference, 8 independent evaluation)")
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            rows=list(pool.map(acquire,enumerate(chosen)))
-        manifest=dest/"manifest.json"
-        manifest.write_text(json.dumps({"schema_version":1,"utterances":rows},ensure_ascii=False,indent=2),encoding="utf-8")
-        merge_manifest(ws,manifest)
-    elif language=="en":
-        progress("Loading English corpus metadata and verified transcripts")
-        with urllib.request.urlopen(PLAN_URL,timeout=45) as response:raw=response.read()
-        for speaker in EN_SPEAKERS:
-            dest=ws/"datasets"/"en"/speaker;source=dest/"originals";source.mkdir(parents=True,exist_ok=True)
-            trans=transcript_map(raw,speaker)
-            progress(f"Downloading nine original English recordings ({speaker})")
-            for path in english_paths(speaker):
-                target=download_file(EN_DATASET,EN_REV,path,source/Path(path).name,dataset=True,token=token or None)
-                if target.read_bytes()[:4]!=b"RIFF":raise RuntimeError("Downloaded file is not original WAV audio.")
-            (source/"transcripts.json").write_text(json.dumps({"speaker":speaker,"transcripts":trans},ensure_ascii=False),encoding="utf-8")
-            evidence=dest/"permission_review.md"
-            evidence.write_text("[AI] Previously reviewed adult, non-native English research corpus. Informed consent for non-commercial voice-cloning research, gated access, original recordings only. No external inference providers, reidentification or public redistribution. Access restricted by Hugging Face account token; recordings remain isolated to the requesting research session.\nhttps://huggingface.co/datasets/kzhou/voice_cloning_style_transfer\nhttps://arxiv.org/abs/2605.16578\n",encoding="utf-8")
-            subprocess.run([sys.executable,str(ROOT/"scripts/prepare_english_pilot.py"),str(dest),str(source),"--permission-review",str(evidence),"--allow-independent"],cwd=ROOT,check=True)
-            merge_manifest(ws,dest/f"english_manifest_{speaker}.json")
+    if language in ("de","en"):
+        bundle=ROOT/"assets"/f"{language}_source.zip"
+        if bundle.is_file():
+            if sha256_file(bundle)!=BUNDLE_SHA[language]:raise RuntimeError("Bundled source integrity checksum mismatch.")
+            progress("Loading 32 original recordings from the Hugging Face source sample")
+            dest=ws/"datasets"/language;dest.mkdir(parents=True,exist_ok=True)
+            with zipfile.ZipFile(bundle) as z:
+                for file in z.infolist():
+                    target=(dest/file.filename).resolve()
+                    if not target.is_relative_to(dest.resolve()) or file.is_dir():raise RuntimeError("Unexpected data archive member")
+                    target.parent.mkdir(parents=True,exist_ok=True)
+                    with z.open(file) as src,target.open("wb") as out:shutil.copyfileobj(src,out)
+            merge_manifest(ws,dest/"manifest.json")
+            progress(f"{DATA_LABELS[language]} installed and validated")
+            return
+        raise RuntimeError("The curated public source sample is not installed with this deployment.")
     else:raise ValueError("Choose German or English")
     progress(f"{DATA_LABELS[language]} installed and validated")
 

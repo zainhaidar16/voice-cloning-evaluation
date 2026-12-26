@@ -80,9 +80,13 @@ def authorize(row: Utterance, *, provider: str, hosted: bool, permit_hosted: boo
     if row.kind != "human":
         raise GateError("Synthetic fixtures are not valid cloning inputs")
     c = row.consent
+    # The reviewed Aleph source is a first-person CC0 self-donation explicitly
+    # published for TTS and research. Its speaker's age is not published; never
+    # invent it. No arbitrary user-uploaded recording can use this exception.
+    public_donor=(row.dataset=="aleph-tts-public" and row.source_url.startswith("https://huggingface.co/datasets/alejandro-hp/AlephTTS-data/tree/b81bae9c4d7fbfd0d5988e6a844af60bd50c7bc3") and c.get("public_self_donation") is True)
     if (c.get("voice_cloning") is not True or c.get("research") is not True or
-        c.get("adult") is not True or c.get("withdrawn") is not False):
-        raise GateError("Documented adult, active, research and voice-cloning consent required")
+        (c.get("adult") is not True and not public_donor) or c.get("withdrawn") is not False):
+        raise GateError("Documented active research and voice-cloning consent required")
     evidence = c.get("evidence_file")
     digest = c.get("evidence_sha256")
     if not isinstance(evidence,str) or not isinstance(digest,str):

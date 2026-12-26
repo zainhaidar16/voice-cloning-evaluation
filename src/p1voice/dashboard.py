@@ -151,6 +151,17 @@ def execute(ws: Path, group: tuple[str, str, str], models: list[str], durations:
                 shutil.copyfile(q,dest/q.name);refs["references"].append(dict(item,path=q.name))
             refs["failures"]=[{"target_s":t,"detail":"No prepared reference for this duration"} for t in durations if not any(r["target_s"]==t for r in refs["references"])]
             write_json(dest/"references.json",refs)
+        elif group[0]=="aleph-tts-public":
+            # Pair 10/30 seconds; prepare other duration conditions independently
+            # from whole utterances to avoid changing the spoken text by cropping.
+            dest=directory/"references"
+            primary=[d for d in durations if d in (10,30)]
+            exploratory=[d for d in durations if d not in (10,30)]
+            pieces=[]
+            if primary:pieces.append(prepare(selected,dest,primary,seed=cfg.get("seed",42),manifest_base=path.parent,duration_basis=basis,extras=False,nested=True))
+            if exploratory:pieces.append(prepare(selected,dest,exploratory,seed=cfg.get("seed",42),manifest_base=path.parent,duration_basis=basis,extras=False,nested=False))
+            refs={"schema_version":1,"references":sorted([r for p in pieces for r in p["references"]],key=lambda r:r["target_s"]),"failures":[f for p in pieces for f in p["failures"]]}
+            write_json(dest/"references.json",refs)
         else:
             refs = prepare(selected, directory / "references", list(durations), seed=cfg.get("seed",42),
                            manifest_base=path.parent, duration_basis=basis, extras=True)
