@@ -1,5 +1,7 @@
 # [AI] ChatGPT, 26 Dec 2026: prepare consented English reference/evaluation partitions, without choosing by model outcomes. [/AI]
 from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
 import argparse,itertools,json
 from p1voice.audio import load_audio,resample,trim,quality
 from p1voice.manifest import load_manifest,authorize,sha256_file,norm_text

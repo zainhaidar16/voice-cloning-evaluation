@@ -59,14 +59,14 @@ class UITests(unittest.TestCase):
             self.assertTrue(at.button(key="run_real").disabled)
             self.assertFalse(any("Current test output"==x.value for x in at.subheader))
 
-    def test_hosted_mode_blocks_data_and_model_setup(self):
+    def test_web_mode_can_load_dataset_without_permission_checkbox(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"P1_WORKSPACE":tmp,"P1_LOCAL_TESTING":"0"},clear=False):
             at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"streamlit_app.py"),default_timeout=45).run()
             self.assertFalse(at.exception)
             self.assertTrue(at.button(key="run_real").disabled)
-            self.assertTrue(at.button(key="setup_data").disabled)
+            self.assertFalse(at.button(key="setup_data").disabled)
             at.selectbox[0].set_value("en").run()
-            self.assertTrue(at.button(key="setup_data").disabled)
+            self.assertFalse(at.button(key="setup_data").disabled)
 
     def test_ignores_historical_runs(self):
         import json

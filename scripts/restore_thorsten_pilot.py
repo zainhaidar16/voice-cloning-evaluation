@@ -1,6 +1,8 @@
 # [AI] Recreate the prior German pilot's deterministic 32-utterance source sample from its pinned public corpus. [/AI]
 import argparse,hashlib,json,random
 from pathlib import Path
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
 import pyarrow.parquet as pq
 from p1voice.manifest import load_manifest,authorize,sha256_file
 from p1voice.references import prepare

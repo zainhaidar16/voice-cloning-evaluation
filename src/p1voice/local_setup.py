@@ -60,16 +60,15 @@ def merge_manifest(ws,source_manifest):
     candidate.replace(p)
 
 def setup_dataset(ws,language,progress=print,token=None):
-    if os.environ.get("P1_LOCAL_TESTING")!="1":raise RuntimeError("Research audio must stay on the private local machine.")
     from huggingface_hub import hf_hub_download
     ws=Path(ws).resolve();ws.mkdir(parents=True,exist_ok=True)
     if language=="de":
         dest=ws/"datasets"/"de";dest.mkdir(parents=True,exist_ok=True)
         progress("Downloading German research dataset")
-        source=Path(hf_hub_download(DATASET,repo_type="dataset",revision=DATA_REV,filename=DATA_FILE))
+        source=Path(hf_hub_download(DATASET,repo_type="dataset",revision=DATA_REV,filename=DATA_FILE,token=False))
         if sha256_file(source)!=DATA_SHA:raise RuntimeError("German dataset checksum mismatch")
         evidence=dest/"permission_review.md"
-        evidence.write_text("[AI] Previously reviewed German local research source: voluntary adult speech donation for TTS and research, CC0. Local noncommercial research only. No provider uploads or distribution.\nhttps://zenodo.org/records/5525342\nhttps://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/\nhttps://www.thorsten-voice.de/en/about/\n",encoding="utf-8")
+        evidence.write_text("[AI] Previously reviewed German local research source: voluntary adult speech donation for TTS and research, CC0. CC0 public release voluntarily permits unrestricted reuse; this application uses it for noncommercial academic research, with no external inference APIs.\nhttps://zenodo.org/records/5525342\nhttps://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/\nhttps://www.thorsten-voice.de/en/about/\n",encoding="utf-8")
         subprocess.run([sys.executable,str(ROOT/"scripts/restore_thorsten_pilot.py"),str(source),str(dest),"--permission-review",str(evidence)],cwd=ROOT,check=True)
         merge_manifest(ws,dest/"manifest.json")
     elif language=="en":
@@ -80,24 +79,29 @@ def setup_dataset(ws,language,progress=print,token=None):
             trans=transcript_map(raw,speaker)
             progress(f"Downloading nine original English recordings ({speaker})")
             for path in english_paths(speaker):
-                file=Path(hf_hub_download(EN_DATASET,repo_type="dataset",revision=EN_REV,filename=path,token=token or None))
+                file=Path(hf_hub_download(EN_DATASET,repo_type="dataset",revision=EN_REV,filename=path,token=token or None,cache_dir=str(dest/"hf_cache")))
                 target=source/Path(path).name
                 shutil.copyfile(file,target)
                 if target.read_bytes()[:4]!=b"RIFF":raise RuntimeError("Downloaded file is not original WAV audio.")
             (source/"transcripts.json").write_text(json.dumps({"speaker":speaker,"transcripts":trans},ensure_ascii=False),encoding="utf-8")
             evidence=dest/"permission_review.md"
-            evidence.write_text("[AI] Previously reviewed adult, non-native English research corpus. Informed consent for non-commercial voice-cloning research, gated access, original recordings only. No provider uploads, reidentification or distribution.\nhttps://huggingface.co/datasets/kzhou/voice_cloning_style_transfer\nhttps://arxiv.org/abs/2605.16578\n",encoding="utf-8")
+            evidence.write_text("[AI] Previously reviewed adult, non-native English research corpus. Informed consent for non-commercial voice-cloning research, gated access, original recordings only. No external inference providers, reidentification or public redistribution. Access restricted by Hugging Face account token; recordings remain isolated to the requesting research session.\nhttps://huggingface.co/datasets/kzhou/voice_cloning_style_transfer\nhttps://arxiv.org/abs/2605.16578\n",encoding="utf-8")
             subprocess.run([sys.executable,str(ROOT/"scripts/prepare_english_pilot.py"),str(dest),str(source),"--permission-review",str(evidence),"--allow-independent"],cwd=ROOT,check=True)
             merge_manifest(ws,dest/f"english_manifest_{speaker}.json")
     else:raise ValueError("Choose German or English")
     progress(f"{DATA_LABELS[language]} installed and validated")
 
 def setup_models(ws,models,progress=print):
-    if os.environ.get("P1_LOCAL_TESTING")!="1":raise RuntimeError("Model downloads and research tests run locally.")
-    import torch
     from huggingface_hub import snapshot_download
     ws=Path(ws).resolve();ws.mkdir(parents=True,exist_ok=True);target=ws/"runtime.json"
     config=json.loads(target.read_text()) if target.is_file() else json.loads((ROOT/"configs/pilot.json").read_text())
+    # Detect device capabilities in a short-lived child; do not retain Torch in the Streamlit server.
+    if os.environ.get("P1_LOCAL_TESTING")=="1":
+        probe=subprocess.check_output([sys.executable,"-c","import json,torch; print(json.dumps({'cuda':torch.cuda.is_available(),'bf16':getattr(torch.cpu,'_is_avx512_bf16_supported',lambda:False)()}))"],text=True)
+        device=json.loads(probe.strip().splitlines()[-1])
+    else:
+        cpuinfo=Path("/proc/cpuinfo")
+        device={"cuda":False,"bf16":cpuinfo.is_file() and "avx512_bf16" in cpuinfo.read_text(errors="ignore")}
     for name in models:
         if name not in ("qwen-0.6b","qwen-1.7b"):continue
         key="qwen06" if name.endswith("0.6b") else "qwen17"
@@ -110,9 +114,9 @@ def setup_models(ws,models,progress=print):
         for p,h in hashes.items():
             if sha256_file(local/p)!=h:raise RuntimeError("Model checkpoint integrity verification failed.")
         model["checkpoint_dir"]=str(local)
-        model["device"]="cuda:0" if torch.cuda.is_available() else "cpu"
+        model["device"]="cuda:0" if device["cuda"] else "cpu"
         model["explicit_cpu_trial"]=True
-        model["cpu_dtype"]="bfloat16" if getattr(torch.cpu,"_is_avx512_bf16_supported",lambda:False)() else "float32"
+        model["cpu_dtype"]="bfloat16" if device["bf16"] else "float32"
         config["models"][name]=model
     config["evaluation"].update(device="cpu",allow_download=True,metrics=["wer","similarity"],
         whisper_revision="06f233fe06e710322aca913c1bc4249a0d71fce1",

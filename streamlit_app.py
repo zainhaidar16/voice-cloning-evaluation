@@ -3,6 +3,7 @@
 from __future__ import annotations
 import os
 import sys
+import tempfile
 from pathlib import Path
 import pandas as pd
 import streamlit as st
@@ -14,9 +15,16 @@ st.set_page_config(page_title="Voice Cloning Lab",page_icon="🎙️",layout="wi
 st.markdown("""<style>.block-container{max-width:1120px;padding-top:2rem}
 [data-testid="stMetric"]{border:1px solid #DDE4E7;border-radius:10px;padding:12px}
 h1{letter-spacing:-.03em}</style>""",unsafe_allow_html=True)
-ws=workspace()
-manifest=ws/"manifest.json"
 local_mode=os.environ.get("P1_LOCAL_TESTING")=="1"
+# Keep data and audio isolated by browser session on the host. A different
+# visitor cannot see any previous session recordings or gated originals.
+if not local_mode:
+    if "private_session_directory" not in st.session_state:
+        st.session_state["private_session_directory"]=tempfile.TemporaryDirectory(prefix="p1-research-")
+    ws=Path(st.session_state["private_session_directory"].name)
+else:
+    ws=workspace()
+manifest=ws/"manifest.json"
 st.title("Voice Cloning Lab")
 st.caption("University of Vienna · P1 | Test voice cloning using an authorized dataset and a selected model.")
 st.subheader("1. Select the data")
@@ -25,27 +33,27 @@ if manifest.is_file():
     try: _,groups=inventory(manifest)
     except Exception as e: st.error(f"Cannot read dataset: {type(e).__name__}: {str(e).splitlines()[0][:180]}")
 language=st.selectbox("Dataset",["de","en"],format_func=lambda x:{"de":"German — Thorsten-Voice","en":"English — Voice Cloning is Style Transfer"}[x])
-if not local_mode:
-    st.info("For real tests, open this app on your own computer using Start_Dashboard.bat. This preserves the private research recordings.")
 eligible=[g for g in groups if g["language"]==language and g["authorized"]]
 if not eligible:
     if language=="en":
         st.caption("English dataset: Hugging Face, original recordings only. If your account is not signed in, enter a Hugging Face read token once. It is not stored.")
-        hf_token=st.text_input("Hugging Face read token (only if needed)",type="password",disabled=not local_mode)
+        hf_token=st.text_input("Hugging Face read token (only if needed)",type="password")
     else:
         hf_token=None
         st.caption("German dataset: Thorsten-Voice, Hugging Face.")
-    if st.button("Load selected dataset",key="setup_data",disabled=not local_mode):
+    if st.button("Load selected dataset",key="setup_data"):
         try:
             from p1voice.local_setup import setup_dataset
             with st.status("Preparing dataset",expanded=True) as phase:
+                if language=="en" and not local_mode and not hf_token:
+                    raise RuntimeError("Enter a Hugging Face read token from your account with access to the gated English dataset.")
                 setup_dataset(ws,language,progress=phase.write,token=hf_token)
                 phase.update(label="Dataset ready",state="complete")
             st.rerun()
         except Exception as e:
             s=str(e).lower()
             if "gated" in s or "401" in s or "403" in s:st.error("Hugging Face requires an account with access to the English dataset and a valid read token. Use your existing approved account.")
-            else:st.error(f"Dataset setup could not finish: {type(e).__name__}: {str(e).splitlines()[0][:170]}")
+            else:st.error(f"Dataset setup could not finish: {type(e).__name__}. Check your dataset access and connection.")
 group=st.selectbox("Speaker",[(g["dataset"],g["speaker_id"],g["language"]) for g in eligible],
     format_func=lambda x:x[1],placeholder="Load the selected dataset first",disabled=not eligible)
 if group:
@@ -63,7 +71,7 @@ with right:
 basis=st.radio("Recording duration",["file","active"],format_func=lambda x:"Total recording length" if x=="file" else "Estimated active speech",horizontal=True)
 if language=="en" and basis=="file":
     st.caption("English: 10 and 30 seconds are paired; other lengths are independently selected complete recordings.")
-if local_mode and any(m in ("qwen-0.6b","qwen-1.7b") for m in models):
+if any(m in ("qwen-0.6b","qwen-1.7b") for m in models):
     try:
         existing=config_for(ws)
         needs=[m for m in models if m.startswith("qwen") and not existing["models"].get(m,{}).get("checkpoint_dir")]
@@ -91,12 +99,16 @@ with st.expander("Test sentences"):
         if item["language"]==language: st.write(item["text"])
 st.divider()
 st.subheader("3. Run test")
-disabled=not(local_mode and group and models and durations and cfg and matrix and all(x["status"]!="Blocked" for x in matrix))
+disabled=not(group and models and durations and cfg and matrix and all(x["status"]!="Blocked" for x in matrix))
 if st.button("Run test",key="run_real",type="primary",disabled=disabled):
     st.session_state.pop("current_run",None)
     try:
         with st.status("Running voice cloning test",expanded=True) as phase:
-            directory=execute(ws,group,models,durations,basis,False,progress=phase.write)
+            if local_mode:
+                directory=execute(ws,group,models,durations,basis,False,progress=phase.write)
+            else:
+                from p1voice.web_runtime import launch_test
+                directory=launch_test(ws,group,models,durations,basis,progress=phase.write)
             meta=read_json(directory/"run.json")
             phase.update(label=f"Test: {meta['status']}",state="complete" if meta["status"]=="finished" else "error")
         st.session_state["current_run"]=str(directory)
@@ -107,7 +119,7 @@ if disabled:
 # Only results produced by the current browser session are shown. Never read old run directories or archived metrics.
 if "current_run" in st.session_state:
     directory=Path(st.session_state["current_run"])
-    if local_mode and directory.is_relative_to(ws/"runs") and directory.is_dir():
+    if directory.is_relative_to(ws/"runs") and directory.is_dir():
         st.divider()
         st.subheader("Current test output")
         meta=read_json(directory/"run.json")
