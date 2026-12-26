@@ -16,7 +16,9 @@ class ExpansionTests(unittest.TestCase):
   self.assertEqual(reviewed_shard([SimpleNamespace(path="test.parquet",lfs=SimpleNamespace(sha256=DATA_SHA))]),"test.parquet")
   with self.assertRaises(RuntimeError):reviewed_shard([])
  def test_setup_permission_required(self):
-  from p1voice.local_setup import setup
-  with tempfile.TemporaryDirectory() as tmp:
-   with self.assertRaises(RuntimeError):setup(Path(tmp),False)
+  from p1voice.local_setup import setup_dataset
+  import os
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"P1_LOCAL_TESTING":"0"}):
+   with self.assertRaises(RuntimeError):setup_dataset(Path(tmp),"de")
 if __name__=='__main__':unittest.main()

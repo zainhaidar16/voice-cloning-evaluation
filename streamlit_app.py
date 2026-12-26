@@ -24,36 +24,33 @@ groups=[]
 if manifest.is_file():
     try: _,groups=inventory(manifest)
     except Exception as e: st.error(f"Cannot read dataset: {type(e).__name__}: {str(e).splitlines()[0][:180]}")
-else:
-    st.info("No dataset installed in this workspace.")
+language=st.selectbox("Dataset",["de","en"],format_func=lambda x:{"de":"German — Thorsten-Voice","en":"English — Voice Cloning is Style Transfer"}[x])
 if not local_mode:
-    st.info("This hosted page is the testing interface. Real voice testing runs on your own computer, where the consented audio and model weights stay private.")
-if not groups:
-    with st.expander("Set up German data and Qwen 0.6B",expanded=True):
-        st.markdown("[Donor permission](https://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/) · [Dataset](https://huggingface.co/datasets/Thorsten-Voice/TV-44kHz-Full)")
-        st.caption("First-time setup downloads the reviewed German dataset and pinned Qwen checkpoint. Whisper and WavLM weights download locally when needed. This can take time and requires adequate disk space and RAM.")
-        approved=st.checkbox("I have reviewed the donor's permission and approve local, non-commercial academic use only.",key="review_consent",disabled=not local_mode)
-        if st.button("Set up dataset and model",key="setup_data",disabled=not(local_mode and approved)):
-            try:
-                from p1voice.local_setup import setup
-                with st.status("Preparing data and model",expanded=True) as phase:
-                    setup(ws,approved,progress=phase.write)
-                    phase.update(label="Setup finished",state="complete")
-                st.rerun()
-            except Exception as e:
-                st.error(f"Setup could not finish: {type(e).__name__}: {str(e).splitlines()[0][:230]}")
-        if not local_mode:
-            st.caption("Download the private repository and launch Start_Dashboard.bat on Windows. The same interface then enables setup and actual testing.")
-        st.caption("For English, load a separately reviewed local English dataset manifest. Do not upload human voice recordings to the hosted page.")
-language=st.selectbox("Language",["de","en"],format_func=lambda x:{"de":"German","en":"English"}[x])
+    st.info("For real tests, open this app on your own computer using Start_Dashboard.bat. This preserves the private research recordings.")
 eligible=[g for g in groups if g["language"]==language and g["authorized"]]
-group=st.selectbox("Authorized speaker / dataset",[(g["dataset"],g["speaker_id"],g["language"]) for g in eligible],
-    format_func=lambda x:f"{x[0]} · {x[1]}",placeholder="No verified local dataset",disabled=not eligible)
+if not eligible:
+    if language=="en":
+        st.caption("English dataset: Hugging Face, original recordings only. If your account is not signed in, enter a Hugging Face read token once. It is not stored.")
+        hf_token=st.text_input("Hugging Face read token (only if needed)",type="password",disabled=not local_mode)
+    else:
+        hf_token=None
+        st.caption("German dataset: Thorsten-Voice, Hugging Face.")
+    if st.button("Load selected dataset",key="setup_data",disabled=not local_mode):
+        try:
+            from p1voice.local_setup import setup_dataset
+            with st.status("Preparing dataset",expanded=True) as phase:
+                setup_dataset(ws,language,progress=phase.write,token=hf_token)
+                phase.update(label="Dataset ready",state="complete")
+            st.rerun()
+        except Exception as e:
+            s=str(e).lower()
+            if "gated" in s or "401" in s or "403" in s:st.error("Hugging Face requires an account with access to the English dataset and a valid read token. Use your existing approved account.")
+            else:st.error(f"Dataset setup could not finish: {type(e).__name__}: {str(e).splitlines()[0][:170]}")
+group=st.selectbox("Speaker",[(g["dataset"],g["speaker_id"],g["language"]) for g in eligible],
+    format_func=lambda x:x[1],placeholder="Load the selected dataset first",disabled=not eligible)
 if group:
     selected=next(g for g in eligible if (g["dataset"],g["speaker_id"],g["language"])==group)
     a,b=st.columns(2);a.metric("Reference recordings",selected["reference_clips"]);b.metric("Independent evaluation recordings",selected["heldout_clips"])
-else:
-    st.caption("A verified authorization manifest, source recordings and independent held-out recordings are required before testing.")
 st.divider()
 st.subheader("2. Select the model and recording length")
 left,right=st.columns(2)
@@ -64,6 +61,22 @@ with left:
 with right:
     durations=st.multiselect("Reference recording lengths",list(DURATIONS),default=[10],format_func=lambda d:f"{d} seconds")
 basis=st.radio("Recording duration",["file","active"],format_func=lambda x:"Total recording length" if x=="file" else "Estimated active speech",horizontal=True)
+if language=="en" and basis=="file":
+    st.caption("English: 10 and 30 seconds are paired; other lengths are independently selected complete recordings.")
+if local_mode and any(m in ("qwen-0.6b","qwen-1.7b") for m in models):
+    try:
+        existing=config_for(ws)
+        needs=[m for m in models if m.startswith("qwen") and not existing["models"].get(m,{}).get("checkpoint_dir")]
+    except Exception:
+        needs=[m for m in models if m.startswith("qwen")]
+    if needs and st.button("Load selected model(s)",key="setup_models"):
+        try:
+            from p1voice.local_setup import setup_models
+            with st.status("Preparing models",expanded=True) as phase:
+                setup_models(ws,needs,progress=phase.write)
+                phase.update(label="Model ready",state="complete")
+            st.rerun()
+        except Exception as e:st.error(f"Model setup failed: {type(e).__name__}: {str(e).splitlines()[0][:180]}")
 cfg=None;matrix=[]
 try:
     cfg=config_for(ws)
@@ -90,7 +103,7 @@ if st.button("Run test",key="run_real",type="primary",disabled=disabled):
     except Exception as e:
         st.error(f"Test failed: {type(e).__name__}: {str(e).splitlines()[0][:200]}")
 if disabled:
-    st.caption("The Run test button becomes available when the dashboard is running locally with a verified dataset, supported configured model and recording length.")
+    st.caption("Load a dataset and a supported model, choose a length, then run the test.")
 # Only results produced by the current browser session are shown. Never read old run directories or archived metrics.
 if "current_run" in st.session_state:
     directory=Path(st.session_state["current_run"])

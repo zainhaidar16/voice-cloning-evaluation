@@ -51,9 +51,10 @@ class UITests(unittest.TestCase):
             at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"streamlit_app.py"),default_timeout=45).run()
             self.assertFalse(at.exception)
             self.assertTrue(at.button(key="run_real").disabled)
-            self.assertTrue(at.button(key="setup_data").disabled)
+            self.assertFalse(at.button(key="setup_data").disabled)
             self.assertEqual(len(at.sidebar.radio),0)
-            at.checkbox(key="review_consent").check().run()
+            at.selectbox[0].set_value("en").run()
+            self.assertFalse(at.exception)
             self.assertFalse(at.button(key="setup_data").disabled)
             self.assertTrue(at.button(key="run_real").disabled)
             self.assertFalse(any("Current test output"==x.value for x in at.subheader))
@@ -64,7 +65,8 @@ class UITests(unittest.TestCase):
             self.assertFalse(at.exception)
             self.assertTrue(at.button(key="run_real").disabled)
             self.assertTrue(at.button(key="setup_data").disabled)
-            self.assertTrue(at.checkbox(key="review_consent").disabled)
+            at.selectbox[0].set_value("en").run()
+            self.assertTrue(at.button(key="setup_data").disabled)
 
     def test_ignores_historical_runs(self):
         import json

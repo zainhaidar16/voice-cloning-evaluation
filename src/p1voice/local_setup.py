@@ -1,62 +1,124 @@
-# [AI] One-click local setup for a reviewed German source and pinned Qwen checkpoint. [/AI]
+# [AI] Reproducible setup of the two previously reviewed research sources. [/AI]
 from __future__ import annotations
-import json, os, subprocess, sys
+import csv,hashlib,io,json,os,shutil,subprocess,sys,urllib.request
 from pathlib import Path
 from .manifest import sha256_file
 
 ROOT=Path(__file__).resolve().parents[2]
 DATASET="Thorsten-Voice/TV-44kHz-Full"
 DATA_REV="2b61b98fa8f99abd1ce1587b4bf413d6ebc217d5"
+DATA_FILE="TV-2021.02-Neutral/train-00000-of-00015.parquet"
 DATA_SHA="67d3178f642429688596fd4f3d197b9f202f709b0eb4f398d487ad6e24b9bbd7"
-MODEL="Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+EN_DATASET="kzhou/voice_cloning_style_transfer"
+EN_REV="f539967cc94ed5f098be36a06c4fb5ec582936ab"
+EN_SPEAKERS=("speaker_050","speaker_001")
+PLAN_URL="https://raw.githubusercontent.com/kzhou-cloud/voice-cloning-public/0c7fd6a748db0bfc5db32541a28bdb2b6432755d/data/generation_plan.csv"
+PLAN_SHA="1ba972d673ea96961a401097993a8cbd689f1d072c9ed37850d35db2b5c519f2"
+DATA_LABELS={"de":"Thorsten-Voice (German)","en":"Voice Cloning is Style Transfer (English)"}
 
 def reviewed_shard(entries):
-    """Select exactly the known LFS SHA; never substitute unrelated corpus audio."""
     matches=[]
     for f in entries:
         lfs=getattr(f,"lfs",None)
         sha=lfs.get("sha256") if isinstance(lfs,dict) else getattr(lfs,"sha256",None)
-        if sha==DATA_SHA and str(getattr(f,"path","")).endswith(".parquet"):
-            matches.append(f.path)
-    if len(matches)!=1:
-        raise RuntimeError("The exact previously reviewed source shard was not found. Do not select another file automatically.")
+        if sha==DATA_SHA and str(getattr(f,"path","")).endswith(".parquet"):matches.append(f.path)
+    if len(matches)!=1:raise RuntimeError("The reviewed source shard was not found.")
     return matches[0]
 
-def setup(ws:Path,approved:bool,progress=print):
-    if not approved or os.environ.get("P1_LOCAL_TESTING")!="1":
-        raise RuntimeError("Only a local run with reviewed donor permission can install the voice dataset.")
-    ws=ws.resolve();ws.mkdir(parents=True,exist_ok=True)
-    if (ws/"manifest.json").exists() or (ws/"runtime.json").exists():
-        raise RuntimeError("A local dataset or runtime already exists; choose a fresh private workspace instead of overwriting it.")
+def english_paths(speaker):
+    if speaker not in EN_SPEAKERS:raise ValueError("Unknown reviewed English speaker")
+    return [f"original/preprocessed_sentences/sentence_{i}_valid/{speaker}_sentence_{i}.wav" for i in range(1,10)]
+
+def transcript_map(raw:bytes,speaker):
+    if hashlib.sha256(raw).hexdigest()!=PLAN_SHA:raise RuntimeError("Public transcript source checksum mismatch")
+    wanted={Path(p).name for p in english_paths(speaker)};mapping={}
+    for row in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))):
+        if row["speaker_id"]!=speaker:continue
+        for path_col,text_col in (("input_clip","input_text"),("output_clip","target_text")):
+            name=Path(row[path_col]).name;text=row[text_col].strip()
+            if name in wanted and text:
+                if name in mapping and mapping[name]!=text:raise RuntimeError("Ambiguous English transcript")
+                mapping[name]=text
+    if set(mapping)!=wanted:raise RuntimeError("Missing verified English transcripts")
+    return mapping
+
+def merge_manifest(ws,source_manifest):
+    """Preserve previously installed languages and use paths relative to one workspace."""
+    from .manifest import load_manifest,authorize
+    p=ws/"manifest.json";old=json.loads(p.read_text(encoding="utf-8"))["utterances"] if p.is_file() else []
+    prefix=source_manifest.parent.relative_to(ws)
+    incoming=json.loads(source_manifest.read_text(encoding="utf-8"))["utterances"]
+    keys={(r["dataset"],r["speaker_id"],r["language"]) for r in incoming}
+    old=[r for r in old if (r["dataset"],r["speaker_id"],r["language"]) not in keys]
+    for r in incoming:
+        r["audio"]=(prefix/Path(r["audio"])).as_posix()
+        r["consent"]["evidence_file"]=(prefix/Path(r["consent"]["evidence_file"])).as_posix()
+    candidate=ws/"manifest.pending.json"
+    candidate.write_text(json.dumps({"schema_version":1,"utterances":old+incoming},ensure_ascii=False,indent=2),encoding="utf-8")
+    loaded=load_manifest(candidate)
+    for row in loaded:authorize(row,provider="local_preparation",hosted=False,permit_hosted=False,base=ws)
+    candidate.replace(p)
+
+def setup_dataset(ws,language,progress=print,token=None):
+    if os.environ.get("P1_LOCAL_TESTING")!="1":raise RuntimeError("Research audio must stay on the private local machine.")
+    from huggingface_hub import hf_hub_download
+    ws=Path(ws).resolve();ws.mkdir(parents=True,exist_ok=True)
+    if language=="de":
+        dest=ws/"datasets"/"de";dest.mkdir(parents=True,exist_ok=True)
+        progress("Downloading German research dataset")
+        source=Path(hf_hub_download(DATASET,repo_type="dataset",revision=DATA_REV,filename=DATA_FILE))
+        if sha256_file(source)!=DATA_SHA:raise RuntimeError("German dataset checksum mismatch")
+        evidence=dest/"permission_review.md"
+        evidence.write_text("[AI] Previously reviewed German local research source: voluntary adult speech donation for TTS and research, CC0. Local noncommercial research only. No provider uploads or distribution.\nhttps://zenodo.org/records/5525342\nhttps://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/\nhttps://www.thorsten-voice.de/en/about/\n",encoding="utf-8")
+        subprocess.run([sys.executable,str(ROOT/"scripts/restore_thorsten_pilot.py"),str(source),str(dest),"--permission-review",str(evidence)],cwd=ROOT,check=True)
+        merge_manifest(ws,dest/"manifest.json")
+    elif language=="en":
+        progress("Loading English corpus metadata and verified transcripts")
+        with urllib.request.urlopen(PLAN_URL,timeout=45) as response:raw=response.read()
+        for speaker in EN_SPEAKERS:
+            dest=ws/"datasets"/"en"/speaker;source=dest/"originals";source.mkdir(parents=True,exist_ok=True)
+            trans=transcript_map(raw,speaker)
+            progress(f"Downloading nine original English recordings ({speaker})")
+            for path in english_paths(speaker):
+                file=Path(hf_hub_download(EN_DATASET,repo_type="dataset",revision=EN_REV,filename=path,token=token or None))
+                target=source/Path(path).name
+                shutil.copyfile(file,target)
+                if target.read_bytes()[:4]!=b"RIFF":raise RuntimeError("Downloaded file is not original WAV audio.")
+            (source/"transcripts.json").write_text(json.dumps({"speaker":speaker,"transcripts":trans},ensure_ascii=False),encoding="utf-8")
+            evidence=dest/"permission_review.md"
+            evidence.write_text("[AI] Previously reviewed adult, non-native English research corpus. Informed consent for non-commercial voice-cloning research, gated access, original recordings only. No provider uploads, reidentification or distribution.\nhttps://huggingface.co/datasets/kzhou/voice_cloning_style_transfer\nhttps://arxiv.org/abs/2605.16578\n",encoding="utf-8")
+            subprocess.run([sys.executable,str(ROOT/"scripts/prepare_english_pilot.py"),str(dest),str(source),"--permission-review",str(evidence),"--allow-independent"],cwd=ROOT,check=True)
+            merge_manifest(ws,dest/f"english_manifest_{speaker}.json")
+    else:raise ValueError("Choose German or English")
+    progress(f"{DATA_LABELS[language]} installed and validated")
+
+def setup_models(ws,models,progress=print):
+    if os.environ.get("P1_LOCAL_TESTING")!="1":raise RuntimeError("Model downloads and research tests run locally.")
     import torch
-    from huggingface_hub import HfApi,hf_hub_download,snapshot_download
-    progress("Finding the pinned, reviewed German source")
-    repo_tree=HfApi().list_repo_tree(DATASET,repo_type="dataset",revision=DATA_REV,recursive=True)
-    source=Path(hf_hub_download(DATASET,repo_type="dataset",revision=DATA_REV,filename=reviewed_shard(repo_tree)))
-    if sha256_file(source)!=DATA_SHA:raise RuntimeError("Dataset integrity verification failed.")
-    evidence=ws/"permission_review.md"
-    evidence.write_text(
-      "[AI] Reviewed scope: Thorsten-Voice Neutral 2021.02, adult donor's voluntary recorded speech donation for speech synthesis and research, CC0. "
-      "Local noncommercial academic testing only; no external uploads, impersonation, or provider processing. User confirmed they reviewed the following sources for this local run. "
-      "This note records source and scope; it is not a new signed permission form.\n"
-      "https://zenodo.org/records/5525342\n"
-      "https://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/\n"
-      "https://www.thorsten-voice.de/en/about/\n",encoding="utf-8")
-    progress("Downloading pinned Qwen 0.6B model files (several GB)")
-    cfg=json.loads((ROOT/"configs/local-pilot/qwen06.json").read_text())
-    model=cfg["models"]["qwen-0.6b"]; hashes=model["checkpoint_sha256"]
-    local=Path(snapshot_download(MODEL,revision=model["revision"],allow_patterns=list(hashes)))
-    for p,h in hashes.items():
-        if sha256_file(local/p)!=h:raise RuntimeError("Model checkpoint integrity verification failed.")
-    model["checkpoint_dir"]=str(local)
-    model["device"]="cuda:0" if torch.cuda.is_available() else "cpu"
-    bf16=getattr(torch.cpu,"_is_avx512_bf16_supported",lambda:False)()
-    model["cpu_dtype"]="bfloat16" if bf16 else "float32"
-    # Download only the objective scoring models, locally when needed.
-    cfg["evaluation"].update(device="cpu",allow_download=True,metrics=["wer","similarity"],
+    from huggingface_hub import snapshot_download
+    ws=Path(ws).resolve();ws.mkdir(parents=True,exist_ok=True);target=ws/"runtime.json"
+    config=json.loads(target.read_text()) if target.is_file() else json.loads((ROOT/"configs/pilot.json").read_text())
+    for name in models:
+        if name not in ("qwen-0.6b","qwen-1.7b"):continue
+        key="qwen06" if name.endswith("0.6b") else "qwen17"
+        cfg=json.loads((ROOT/f"configs/local-pilot/{key}.json").read_text())
+        model=cfg["models"][name]
+        model_id="Qwen/Qwen3-TTS-12Hz-"+("0.6B" if name.endswith("0.6b") else "1.7B")+"-Base"
+        hashes=model["checkpoint_sha256"]
+        progress(f"Downloading verified {model_id} checkpoint")
+        local=Path(snapshot_download(model_id,revision=model["revision"],allow_patterns=list(hashes)))
+        for p,h in hashes.items():
+            if sha256_file(local/p)!=h:raise RuntimeError("Model checkpoint integrity verification failed.")
+        model["checkpoint_dir"]=str(local)
+        model["device"]="cuda:0" if torch.cuda.is_available() else "cpu"
+        model["explicit_cpu_trial"]=True
+        model["cpu_dtype"]="bfloat16" if getattr(torch.cpu,"_is_avx512_bf16_supported",lambda:False)() else "float32"
+        config["models"][name]=model
+    config["evaluation"].update(device="cpu",allow_download=True,metrics=["wer","similarity"],
         whisper_revision="06f233fe06e710322aca913c1bc4249a0d71fce1",
         wavlm_revision="feb593a6c23c1cc3d9510425c29b0a14d2b07b1e")
-    progress("Preparing and validating reference and held-out speech")
-    subprocess.run([sys.executable,str(ROOT/"scripts/restore_thorsten_pilot.py"),str(source),str(ws),"--permission-review",str(evidence)],cwd=ROOT,check=True)
-    (ws/"runtime.json").write_text(json.dumps(cfg,indent=2),encoding="utf-8")
-    progress("Dataset and pinned model ready; select German, Qwen 0.6B and 10 seconds for a first test")
+    target.write_text(json.dumps(config,indent=2),encoding="utf-8")
+
+def setup(ws,language="de",models=("qwen-0.6b",),progress=print,token=None):
+    setup_dataset(ws,language,progress,token)
+    setup_models(ws,models,progress)

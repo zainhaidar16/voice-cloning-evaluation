@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import shutil
 import uuid
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -136,8 +137,23 @@ def execute(ws: Path, group: tuple[str, str, str], models: list[str], durations:
     write_json(directory / "sentences.json", read_json(sentences_path))
     try:
         progress("Preparing nested, whole-utterance references")
-        refs = prepare(selected, directory / "references", list(durations), seed=cfg.get("seed",42),
-                       manifest_base=path.parent, duration_basis=basis, extras=True)
+        # For reviewed English recordings use the preselected full-utterance
+        # reference sets; primary 10/30 are nested, other lengths independent.
+        original_dir=ws/"datasets"/"en"/group[1]/f"english_refs_{group[1]}"
+        if group[0]=="kzhou-voice-cloning-style-transfer" and basis=="file" and (original_dir/"references.json").is_file():
+            source=read_json(original_dir/"references.json")
+            refs={"schema_version":1,"references":[],"failures":[]}
+            dest=directory/"references";dest.mkdir()
+            for item in source["references"]:
+                if item["target_s"] not in durations:continue
+                q=require_path(original_dir,item["path"])
+                if sha256_file(q)!=item["sha256"]:raise GateError("Stored English reference checksum mismatch")
+                shutil.copyfile(q,dest/q.name);refs["references"].append(dict(item,path=q.name))
+            refs["failures"]=[{"target_s":t,"detail":"No prepared reference for this duration"} for t in durations if not any(r["target_s"]==t for r in refs["references"])]
+            write_json(dest/"references.json",refs)
+        else:
+            refs = prepare(selected, directory / "references", list(durations), seed=cfg.get("seed",42),
+                           manifest_base=path.parent, duration_basis=basis, extras=True)
         metadata["reference_count"] = len(refs["references"])
         metadata["preparation_failures"] = len(refs["failures"])
         write_json(directory / "run.json", metadata)

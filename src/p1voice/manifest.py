@@ -70,8 +70,8 @@ def load_manifest(path: Path, verify_files: bool = True) -> list[Utterance]:
             raise GateError("Audio integrity check failed")
         rows.append(Utterance(**{k: row[k] for k in required if k != "audio"}, audio=audio))
         seen_ids.add(row["uid"]); seen_hashes.add(row["sha256"])
-    refs = {(r.language,norm_text(r.transcript)) for r in rows if r.split=="reference"}
-    evals = {(r.language,norm_text(r.transcript)) for r in rows if r.split=="evaluation"}
+    refs = {(r.dataset,r.speaker_id,r.language,norm_text(r.transcript)) for r in rows if r.split=="reference"}
+    evals = {(r.dataset,r.speaker_id,r.language,norm_text(r.transcript)) for r in rows if r.split=="evaluation"}
     if refs & evals:
         raise GateError("Exact normalized transcript leakage between reference and evaluation")
     return rows

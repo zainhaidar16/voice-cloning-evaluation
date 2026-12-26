@@ -1,7 +1,7 @@
 # Testing interface
-- Launch the local application with Start_Dashboard.bat on Windows or Start_Dashboard.sh on Linux/macOS.
-- Review authorization and click the in-app German setup button. Local setup uses the exact pinned, hash-verified original donor dataset and Qwen 0.6B weights.
-- Choose language, authorized speaker, model(s) and duration; 10/30 seconds are the original primary conditions, 5/15/20 seconds exploratory. Do not mix total recording and active speech durations.
-- Select Run test. New synthesis, playback, scoring and CSV export appear inline. No previous experiments or results are loaded.
-- Other local models require installed compatible dependencies and private runtime config; English requires reviewed speaker authorization and separate evaluation audio.
-- On a public hosted server, live processing and playback remain disabled because donor scope does not authorize third-party upload or publication. Never enable the local flag on a public server.
+- Launch Start_Dashboard.bat on Windows or Start_Dashboard.sh elsewhere.
+- Select German (Thorsten-Voice) or English (Voice Cloning is Style Transfer), then Load selected dataset. These previously reviewed sources need no repeated permission checkbox. The English source is gated by Hugging Face; an approved account's read token may be needed on first download. Tokens are not written to project files.
+- Select the model(s), load any missing Qwen checkpoint, select 5–30-second reference lengths and run the test.
+- New audio, objective scores, timing and CSV export appear inline. No archived results or previous experiment history are shown.
+- English 10/30-second references are nested; 5/15/20 use independently selected full utterances. No causal comparison between unmatched speakers.
+- Research source integrity and documented-use checks are automatic. The public hosted app does not accept or process private original recordings.
