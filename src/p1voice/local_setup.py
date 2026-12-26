@@ -84,14 +84,38 @@ def download_file(repo,revision,path,target,*,dataset=False,token=None,expected_
 def setup_dataset(ws,language,progress=print,token=None):
     ws=Path(ws).resolve();ws.mkdir(parents=True,exist_ok=True)
     if language=="de":
+        import random,requests
+        from urllib.parse import urlparse
+        from concurrent.futures import ThreadPoolExecutor
         dest=ws/"datasets"/"de";dest.mkdir(parents=True,exist_ok=True)
-        progress("Downloading German research dataset")
-        source=download_file(DATASET,DATA_REV,DATA_FILE,dest/"source.parquet",dataset=True,expected_sha=DATA_SHA)
-        if sha256_file(source)!=DATA_SHA:raise RuntimeError("German dataset checksum mismatch")
+        progress("Reading pinned German recording metadata")
+        query={"dataset":DATASET,"config":"TV-2021.02-Neutral","split":"train"}
+        response=requests.get("https://datasets-server.huggingface.co/first-rows",params=query,timeout=60)
+        response.raise_for_status()
+        source=response.json()["rows"]
+        # The small first-rows endpoint provides individually addressable original
+        # clips. This avoids downloading or decoding a 462 MB Parquet shard.
+        candidates=[q for q in source if q["row"].get("microphone")=="good_rodePodcaster" and q["row"].get("style")=="neutral"]
+        if len(candidates)<32:raise RuntimeError("Not enough matching microphone/neutral clips.")
+        chosen=random.Random(42).sample(candidates,32)
         evidence=dest/"permission_review.md"
-        evidence.write_text("[AI] Previously reviewed German local research source: voluntary adult speech donation for TTS and research, CC0. CC0 public release voluntarily permits unrestricted reuse; this application uses it for noncommercial academic research, with no external inference APIs.\nhttps://zenodo.org/records/5525342\nhttps://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/\nhttps://www.thorsten-voice.de/en/about/\n",encoding="utf-8")
-        subprocess.run([sys.executable,str(ROOT/"scripts/restore_thorsten_pilot.py"),str(source),str(dest),"--permission-review",str(evidence)],cwd=ROOT,check=True)
-        merge_manifest(ws,dest/"manifest.json")
+        evidence.write_text("[AI] Previously reviewed public German research source: voluntary adult speech donation for TTS and research, CC0. Source asset URLs carry the pinned revision. Noncommercial research tests only, no external inference APIs.\nhttps://zenodo.org/records/5525342\nhttps://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/\nhttps://www.thorsten-voice.de/en/about/\n",encoding="utf-8")
+        audio=dest/"originals";audio.mkdir(exist_ok=True)
+        def acquire(index_and_row):
+            idx,entry=index_and_row;r=entry["row"];url=r["audio"][0]["src"]
+            parsed=urlparse(url)
+            if parsed.scheme!="https" or parsed.hostname!="datasets-server.huggingface.co" or DATA_REV not in parsed.path:raise RuntimeError("Unexpected dataset source revision.")
+            path=audio/f"thorsten-{entry['row_idx']}.wav"
+            rr=requests.get(url,timeout=(15,60));rr.raise_for_status()
+            if rr.content[:4] not in (b"RIFF",b"RF64"):raise RuntimeError("Original audio is not WAV.")
+            path.write_bytes(rr.content)
+            return dict(uid=path.stem,dataset="thorsten-neutral-2021",speaker_id="donor-de-01",language="de",split="reference" if idx<24 else "evaluation",audio=str(path.relative_to(dest)),transcript=r["text"],sha256=sha256_file(path),source_url=f"https://huggingface.co/datasets/{DATASET}/tree/{DATA_REV}",license="CC0; affirmative speech-synthesis and research donation",kind="human",consent=dict(voice_cloning=True,research=True,adult=True,withdrawn=False,license_allows_cloning=True,evidence_file=evidence.name,evidence_sha256=sha256_file(evidence),authorized_hosted_providers=[]))
+        progress("Downloading 32 original recordings (24 reference, 8 independent evaluation)")
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            rows=list(pool.map(acquire,enumerate(chosen)))
+        manifest=dest/"manifest.json"
+        manifest.write_text(json.dumps({"schema_version":1,"utterances":rows},ensure_ascii=False,indent=2),encoding="utf-8")
+        merge_manifest(ws,manifest)
     elif language=="en":
         progress("Loading English corpus metadata and verified transcripts")
         with urllib.request.urlopen(PLAN_URL,timeout=45) as response:raw=response.read()
