@@ -1,5 +1,5 @@
 # [AI] P1 clean testing dashboard. No historical experiments or example results. [/AI]
-"""Run on a trusted local machine for cloning; hosted UI never accepts private audio."""
+"""Browser-based research lab for the two bundled public speech datasets."""
 from __future__ import annotations
 import os
 import sys
@@ -15,18 +15,13 @@ st.set_page_config(page_title="Voice Cloning Lab",page_icon="🎙️",layout="wi
 st.markdown("""<style>.block-container{max-width:1120px;padding-top:2rem}
 [data-testid="stMetric"]{border:1px solid #DDE4E7;border-radius:10px;padding:12px}
 h1{letter-spacing:-.03em}</style>""",unsafe_allow_html=True)
-local_mode=os.environ.get("P1_LOCAL_TESTING")=="1"
-# Keep data and audio isolated by browser session on the host. A different
-# visitor cannot see any previous session recordings or gated originals.
-if not local_mode:
-    if "private_session_directory" not in st.session_state:
-        st.session_state["private_session_directory"]=tempfile.TemporaryDirectory(prefix="p1-research-")
-    ws=Path(st.session_state["private_session_directory"].name)
-else:
-    ws=workspace()
+# Every browser session has an isolated temporary workspace.
+if "private_session_directory" not in st.session_state:
+    st.session_state["private_session_directory"]=tempfile.TemporaryDirectory(prefix="p1-research-")
+ws=Path(st.session_state["private_session_directory"].name)
 manifest=ws/"manifest.json"
 st.title("Voice Cloning Lab")
-st.caption("University of Vienna · P1 | Test voice cloning using an authorized dataset and a selected model.")
+st.caption("University of Vienna · P1 | Test voice cloning using public German and English speech.")
 st.subheader("1. Select the data")
 groups=[]
 if manifest.is_file():
@@ -70,6 +65,8 @@ if any(m in ("qwen-0.6b","qwen-1.7b") for m in models):
         try:
             from p1voice.local_setup import setup_models
             with st.status("Preparing models",expanded=True) as phase:
+                from p1voice.web_runtime import ensure_runtime
+                ensure_runtime(progress=phase.write)
                 setup_models(ws,needs,progress=phase.write)
                 phase.update(label="Model ready",state="complete")
             st.rerun()
@@ -93,11 +90,8 @@ if st.button("Run test",key="run_real",type="primary",disabled=disabled):
     st.session_state.pop("current_run",None)
     try:
         with st.status("Running voice cloning test",expanded=True) as phase:
-            if local_mode:
-                directory=execute(ws,group,models,durations,basis,False,progress=phase.write)
-            else:
-                from p1voice.web_runtime import launch_test
-                directory=launch_test(ws,group,models,durations,basis,progress=phase.write)
+            from p1voice.web_runtime import launch_test
+            directory=launch_test(ws,group,models,durations,basis,progress=phase.write)
             meta=read_json(directory/"run.json")
             phase.update(label=f"Test: {meta['status']}",state="complete" if meta["status"]=="finished" else "error")
         st.session_state["current_run"]=str(directory)

@@ -49,3 +49,23 @@ def launch_test(ws,group,models,durations,basis,progress=print,timeout=900):
         finally:
             if proc.poll() is None:
                 proc.kill();proc.wait()
+
+def ensure_runtime(progress=print):
+    """Install heavy inference packages only when the user chooses a real model.
+
+    This keeps the hosted UI and source data usable independently of the model
+    runtime. It does not install anything on the visitor's device.
+    """
+    from importlib.util import find_spec
+    if all(find_spec(name) is not None for name in ('torch','torchaudio','qwen_tts','transformers')):
+        return
+    progress("Installing the CPU model runtime on the server. This is a one-time setup for this deployment.")
+    packages=["--extra-index-url","https://download.pytorch.org/whl/cpu","torch==2.6.0+cpu","torchaudio==2.6.0+cpu","qwen-tts==0.1.1"]
+    with tempfile.TemporaryFile(mode='w+b') as log:
+        try:
+            subprocess.run([sys.executable,'-m','pip','install','--disable-pip-version-check','--no-cache-dir',*packages],stdout=log,stderr=subprocess.STDOUT,check=True,timeout=600)
+        except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as e:
+            log.seek(0); lines=log.read().decode('utf-8','replace').splitlines()
+            message=next((x for x in reversed(lines) if 'ERROR:' in x),'Installation did not complete.')
+            raise RuntimeError(f"Model runtime installation failed: {message[:140]}") from e
+    progress("Model runtime installed on server")
