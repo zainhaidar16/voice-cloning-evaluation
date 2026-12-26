@@ -1,0 +1,58 @@
+{
+  "dataset": "thorsten-neutral-2021",
+  "language": "de",
+  "speaker": "donor-de-01",
+  "candidate_count": 160,
+  "microphone": "good_rodePodcaster",
+  "trial_conditions": [
+    {
+      "target_s": 10,
+      "condition": "high",
+      "active_s": 9.94,
+      "actual_s": 14.26,
+      "words": 35,
+      "phones": 159,
+      "distinct_phones": 45,
+      "phone_ttr": 0.2830188679245283,
+      "utterances": 4,
+      "eligible_combinations": 15524
+    },
+    {
+      "target_s": 10,
+      "condition": "low",
+      "active_s": 9.95,
+      "actual_s": 14.63,
+      "words": 36,
+      "phones": 160,
+      "distinct_phones": 30,
+      "phone_ttr": 0.1875,
+      "utterances": 4,
+      "eligible_combinations": 15524
+    },
+    {
+      "target_s": 30,
+      "condition": "high",
+      "active_s": 29.91,
+      "actual_s": 44.86,
+      "words": 98,
+      "phones": 486,
+      "distinct_phones": 48,
+      "phone_ttr": 0.09876543209876543,
+      "utterances": 10,
+      "eligible_combinations": 291
+    },
+    {
+      "target_s": 30,
+      "condition": "low",
+      "active_s": 30.0,
+      "actual_s": 44.57,
+      "words": 95,
+      "phones": 509,
+      "distinct_phones": 39,
+      "phone_ttr": 0.07662082514734773,
+      "utterances": 10,
+      "eligible_combinations": 291
+    }
+  ],
+  "method": "eSpeak phonemization of source text; whole utterances selected independently of outputs; matched active/file lengths/count/word/phone totals; no shared high/low utterance within duration; one speaker, no causal or statistical generalization"
+}

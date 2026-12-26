@@ -1,0 +1,51 @@
+test_cer_preserves_german (test_core.Core.test_cer_preserves_german) ... ok
+test_config (test_core.Core.test_config) ... ok
+test_consent_mock_evidence (test_core.Core.test_consent_mock_evidence) ... ok
+test_consent_required (test_core.Core.test_consent_required) ... ok
+test_cosine (test_core.Core.test_cosine) ... ok
+test_cosine_zero (test_core.Core.test_cosine_zero) ... ok
+test_elevenlabs_disabled (test_core.Core.test_elevenlabs_disabled) ... ok
+test_elevenlabs_mock_pcm (test_core.Core.test_elevenlabs_mock_pcm) ... ok
+test_elevenlabs_mock_verification (test_core.Core.test_elevenlabs_mock_verification) ... ok
+test_end_to_end_smoke (test_core.Core.test_end_to_end_smoke) ... ok
+test_fixture_cannot_clone (test_core.Core.test_fixture_cannot_clone) ... ok
+test_german_utmos_na (test_core.Core.test_german_utmos_na) ... ok
+test_human_preparation_requires_consent (test_core.Core.test_human_preparation_requires_consent) ... ok
+test_invalid_audio (test_core.Core.test_invalid_audio) ... ok
+test_linguistic_unavailable (test_core.Core.test_linguistic_unavailable) ... ok
+test_manifest_bad_hash (test_core.Core.test_manifest_bad_hash) ... ok
+test_manifest_duplicate (test_core.Core.test_manifest_duplicate) ... ok
+test_manifest_empty_transcript (test_core.Core.test_manifest_empty_transcript) ... ok
+test_manifest_escape (test_core.Core.test_manifest_escape) ... ok
+test_manifest_good (test_core.Core.test_manifest_good) ... ok
+test_manifest_leakage (test_core.Core.test_manifest_leakage) ... ok
+test_no_feasible_subset (test_core.Core.test_no_feasible_subset) ... ok
+test_provenance (test_core.Core.test_provenance) ... ok
+test_provenance_tamper (test_core.Core.test_provenance_tamper) ... ok
+test_quality_clip (test_core.Core.test_quality_clip) ... ok
+test_quality_short_final_frame (test_core.Core.test_quality_short_final_frame) ... ok
+test_qwen_mock_generation (test_core.Core.test_qwen_mock_generation) ... ok
+test_qwen_mock_prompt (test_core.Core.test_qwen_mock_prompt) ... ok
+test_reject_silence (test_core.Core.test_reject_silence) ... ok
+test_resample_duration (test_core.Core.test_resample_duration) ... ok
+test_rtf (test_core.Core.test_rtf) ... ok
+test_sentence_heuristics (test_core.Core.test_sentence_heuristics) ... ok
+test_stereo_to_mono (test_core.Core.test_stereo_to_mono) ... ok
+test_trim_boundaries (test_core.Core.test_trim_boundaries) ... ok
+test_trim_preserve_interior (test_core.Core.test_trim_preserve_interior) ... ok
+test_unsigned_mono (test_core.Core.test_unsigned_mono) ... ok
+test_voxtral_explicit_capability_gate (test_core.Core.test_voxtral_explicit_capability_gate) ... ok
+test_wav_roundtrip (test_core.Core.test_wav_roundtrip) ... ok
+test_wer_changes (test_core.Core.test_wer_changes) ... ok
+test_wer_empty (test_core.Core.test_wer_empty) ... ok
+test_wer_identity (test_core.Core.test_wer_identity) ... ok
+test_wer_over_one (test_core.Core.test_wer_over_one) ... ok
+test_whole_utterance_count (test_core.Core.test_whole_utterance_count) ... ok
+test_whole_utterances (test_core.Core.test_whole_utterances) ... ok
+test_xtts_license_gate (test_core.Core.test_xtts_license_gate) ... ok
+test_xtts_mock_latents (test_core.Core.test_xtts_mock_latents) ... ok
+
+----------------------------------------------------------------------
+Ran 46 tests in 0.392s
+
+OK

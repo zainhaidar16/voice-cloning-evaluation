@@ -1,0 +1,15 @@
+[AI]
+# Components and experimental design
+
+`manifest.py`: immutable metadata identity, explicit permission gate, audio integrity checksum, safe relative file path, duplicate IDs/hashes and normalized transcript overlap. String declarations cannot replace actual human consent, and file hashes only check integrity. Compare source provenance manually.
+
+`audio.py`: WAV decoding and ffmpeg fall-back, mono average, polyphase resampling, RMS energy at 10ms frames, boundary trim, QC. Clipping and background noise alter speaker embeddings, so we avoid denoising and keep original audio. Above-threshold amount is an approximation that may miss quiet phonemes or include noise.
+
+`references.py`: select whole utterances with deterministic subset-sum on 10ms bins. Default target active speech and exact recheck within ±0.3s, smaller subset prefix retained at larger duration. Duration and utterance count are distinct variables; report both. Transcript concatenation remains aligned because no words cut. The reference verifier regenerates each derived waveform from original files and matches PCM samples, preventing accidental edits. 
+`linguistics.py`: Unicode word counts; optional eSpeak IPA symbol prediction and adjacent phone pair count; spaCy universal POS tag counts; punctuation/initial imperative heuristic. No coverage denominator yet: inventory is number of unique observed phones/pairs, not percent of language phonemes. Full phonological inventory definition and matched fixed-duration high/low coverage conditions need additional experiment design.
+`models/`: separate adapters, lazy load, explicit model settings/pin, reference prompt/conditioning reuse, isolated generate and cleanup. Voxtral capability blocker intentionally returns no synthesized output.
+`metrics.py`: normalized word and character edit distance (CER excludes spaces) and cosine similarity arithmetic with independently recorded evaluation references; optional neural metrics. Normalization NFC and lowercase (not German ß-to-ss), punctuation ignored, no automatic numeric verbalization. WavLM's speaker verification training domain is limited; compare same-language speaker controls rather than treating embeddings as universal. UTMOS requires reviewed local model; use human listening to validate naturalness.
+`runner.py`: identifier and permission gates before models load, model-specific duration caps, reference provenance and exact overlap checks, optional hosted limits, stage timers, checkpoint CSV/JSON per batch/utterance, metric and runtime failures. 
+`visualization.py`: plots observed mean per model/language/duration with n annotations only for actual generated rows. Pilot small sample not formal statistical evidence; uncertainty and matched controls must be addressed later.
+`smoke.py`: non-speech tones, no model inference, two language fixture labels not actual speech, blocked adapter executions with explicit errors. Tests include fake API interactions for plumbing only, not functioning provider integration.
+[/AI]

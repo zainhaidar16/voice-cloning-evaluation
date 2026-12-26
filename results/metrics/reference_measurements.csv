@@ -1,0 +1,5 @@
+actual_s,id,sample_rate,sha256,target_s,utterance_ids
+10.0,group0_de_10s,24000,71ee2edcc5c04e332afe41e8272012e1f1a1a550ca317e26ee860dbca2e59e7a,10,"[""de_3"", ""de_1""]"
+30.0,group0_de_30s,24000,1c7dc55b3550fbe542dbec8b6c2a41eabc69c580fbb5ed8779af3301c8ac58af,30,"[""de_3"", ""de_1"", ""de_4"", ""de_2"", ""de_5"", ""de_0""]"
+10.0,group1_en_10s,24000,f424f662488e2a160684848d0e3f37aca7a95f0fcd54bb2cdf42aeb81882ef3b,10,"[""en_3"", ""en_1""]"
+30.0,group1_en_30s,24000,6ea891354c07202fc0781a38363d13851c5772d1ebb5d8a0a15708aa1239a352,30,"[""en_3"", ""en_1"", ""en_4"", ""en_2"", ""en_5"", ""en_0""]"

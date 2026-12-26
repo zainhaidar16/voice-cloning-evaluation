@@ -1,0 +1,29 @@
+# ==== AI-generated (ChatGPT, prompt: "Protect restricted audio, credentials and model weights") ====
+.env
+.env.*
+!.env.example
+.venv*/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+data/
+private/
+results/audio/
+results/private/
+*.wav
+*.flac
+*.mp3
+*.ogg
+*.safetensors
+*.pt
+*.pth
+*.bin
+.cache/
+build/
+dist/
+# ==== End AI-generated ====
+
+# Keep blinded condition mappings and transient dashboard startup logs local
+results/listener/private_blind_key_PLAN_ONLY.csv
+results/logs/dashboard_server_start.txt

@@ -1,0 +1,6 @@
+phonemizer installed to temporary path: 3.3.0
+WER math agrees with JiWER 0.3333333333333333
+WER math agrees with JiWER 0.0
+WER math agrees with JiWER 3.0
+de {'utterance_count': 1, 'word_count': 3, 'sentence_types': {'statement_or_other': 1}, 'sentence_type_method': 'punctuation/limited imperative heuristic; manual verification required', 'phonemes': None, 'phoneme_pairs': None, 'phoneme_count': None, 'phoneme_pair_count': None, 'pos_counts': None, 'linguistic_notes': ['Phonemes unavailable: RuntimeError', 'POS unavailable: ModuleNotFoundError']}
+en {'utterance_count': 1, 'word_count': 4, 'sentence_types': {'statement_or_other': 1}, 'sentence_type_method': 'punctuation/limited imperative heuristic; manual verification required', 'phonemes': None, 'phoneme_pairs': None, 'phoneme_count': None, 'phoneme_pair_count': None, 'pos_counts': None, 'linguistic_notes': ['Phonemes unavailable: RuntimeError', 'POS unavailable: ModuleNotFoundError']}

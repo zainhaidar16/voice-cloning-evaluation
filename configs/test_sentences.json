@@ -1,0 +1,75 @@
+{
+  "ai_generated_disclosure": "ChatGPT: generate five matched meaning DE/EN test sentence pairs, not drawn from any reference dataset.",
+  "sentences": [
+    {
+      "id": "en_01",
+      "pair": "01",
+      "language": "en",
+      "text": "The library opens early on Monday morning.",
+      "intended_sentence_type": "statement"
+    },
+    {
+      "id": "de_01",
+      "pair": "01",
+      "language": "de",
+      "text": "Die Bibliothek öffnet am Montagmorgen früh.",
+      "intended_sentence_type": "statement"
+    },
+    {
+      "id": "en_02",
+      "pair": "02",
+      "language": "en",
+      "text": "Could you please leave the blue umbrella by the door?",
+      "intended_sentence_type": "question"
+    },
+    {
+      "id": "de_02",
+      "pair": "02",
+      "language": "de",
+      "text": "Könntest du bitte den blauen Regenschirm neben der Tür lassen?",
+      "intended_sentence_type": "question"
+    },
+    {
+      "id": "en_03",
+      "pair": "03",
+      "language": "en",
+      "text": "Place the small glass bowl beside the wooden spoon.",
+      "intended_sentence_type": "command"
+    },
+    {
+      "id": "de_03",
+      "pair": "03",
+      "language": "de",
+      "text": "Stell die kleine Glasschüssel neben den Holzlöffel.",
+      "intended_sentence_type": "command"
+    },
+    {
+      "id": "en_04",
+      "pair": "04",
+      "language": "en",
+      "text": "What a beautiful view of the mountains!",
+      "intended_sentence_type": "exclamation"
+    },
+    {
+      "id": "de_04",
+      "pair": "04",
+      "language": "de",
+      "text": "Was für ein schöner Blick auf die Berge!",
+      "intended_sentence_type": "exclamation"
+    },
+    {
+      "id": "en_05",
+      "pair": "05",
+      "language": "en",
+      "text": "Three friends watched the rain while the train crossed the bridge.",
+      "intended_sentence_type": "statement"
+    },
+    {
+      "id": "de_05",
+      "pair": "05",
+      "language": "de",
+      "text": "Drei Freunde beobachteten den Regen, während der Zug die Brücke überquerte.",
+      "intended_sentence_type": "statement"
+    }
+  ]
+}

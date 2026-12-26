@@ -1,0 +1,24 @@
+# ==== AI-generated (ChatGPT, prompt: "Implement modular P1 research workflow") ====
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "p1voice"
+version = "0.1.0"
+description = "Consent-gated reference audio preparation and voice cloning evaluation"
+requires-python = ">=3.10,<3.13"
+dependencies = ["numpy>=1.24,<3", "scipy>=1.10,<2", "psutil>=5.9,<8"]
+[project.optional-dependencies]
+linguistics = ["spacy>=3.7,<4", "phonemizer>=3.4,<4"]
+linguistics-portable = ["spacy>=3.7,<4", "phonemizer>=3.4,<4", "espeakng-loader>=0.2.4,<0.3"]
+evaluation = ["torch>=2.4", "transformers>=4.57,<5", "soundfile>=0.12", "accelerate>=1.0"]
+elevenlabs = ["requests>=2.32,<3"]
+qwen = ["qwen-tts"]
+xtts = ["coqui-tts"]
+visualization = ["matplotlib>=3.7,<4"]
+dashboard = ["streamlit==1.69.0", "pandas>=2,<4", "altair>=5,<7"]
+[project.scripts]
+p1voice = "p1voice.cli:main"
+[tool.setuptools.packages.find]
+where = ["src"]
+# ==== End AI-generated ====

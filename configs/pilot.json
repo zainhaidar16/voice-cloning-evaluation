@@ -1,0 +1,20 @@
+{
+  "ai_generated_disclosure": "ChatGPT: author conservative P1 pilot config with explicit blocked defaults",
+  "seed": 42,
+  "models": {
+    "qwen-0.6b": {"device":"cuda:0","revision":null},
+    "qwen-1.7b": {"device":"cuda:0","revision":null},
+    "xtts": {"device":"cuda:0","checkpoint_dir":null,"revision":null,"noncommercial_license_reviewed":false},
+    "elevenlabs": {"permit_hosted":false,"delete_created_voice_after_run":false},
+    "voxtral": {}
+  },
+  "evaluation": {
+    "device":"cpu",
+    "allow_download":false,
+    "metrics":["wer","similarity","naturalness"],
+    "whisper_revision":null,
+    "wavlm_revision":null,
+    "utmos_local_repo":null,
+    "utmos_reviewed_revision":null
+  }
+}

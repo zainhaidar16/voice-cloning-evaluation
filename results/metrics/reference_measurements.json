@@ -1,0 +1,54 @@
+[
+  {
+    "id": "group0_de_10s",
+    "target_s": 10,
+    "actual_s": 10.0,
+    "sample_rate": 24000,
+    "utterance_ids": [
+      "de_3",
+      "de_1"
+    ],
+    "sha256": "71ee2edcc5c04e332afe41e8272012e1f1a1a550ca317e26ee860dbca2e59e7a"
+  },
+  {
+    "id": "group0_de_30s",
+    "target_s": 30,
+    "actual_s": 30.0,
+    "sample_rate": 24000,
+    "utterance_ids": [
+      "de_3",
+      "de_1",
+      "de_4",
+      "de_2",
+      "de_5",
+      "de_0"
+    ],
+    "sha256": "1c7dc55b3550fbe542dbec8b6c2a41eabc69c580fbb5ed8779af3301c8ac58af"
+  },
+  {
+    "id": "group1_en_10s",
+    "target_s": 10,
+    "actual_s": 10.0,
+    "sample_rate": 24000,
+    "utterance_ids": [
+      "en_3",
+      "en_1"
+    ],
+    "sha256": "f424f662488e2a160684848d0e3f37aca7a95f0fcd54bb2cdf42aeb81882ef3b"
+  },
+  {
+    "id": "group1_en_30s",
+    "target_s": 30,
+    "actual_s": 30.0,
+    "sample_rate": 24000,
+    "utterance_ids": [
+      "en_3",
+      "en_1",
+      "en_4",
+      "en_2",
+      "en_5",
+      "en_0"
+    ],
+    "sha256": "6ea891354c07202fc0781a38363d13851c5772d1ebb5d8a0a15708aa1239a352"
+  }
+]

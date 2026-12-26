@@ -1,0 +1,25 @@
+[AI]
+# AI usage log
+Tool: OpenAI ChatGPT (Dot, including delegated implementation work). Date: 26 December 2026.
+Actual prompt summary: User supplied P1_Dot_Instructions.md and asked assistant to autonomously carry out Milestones 2 and 3, following university AI disclosure requirements and the supervisor’s December meeting notes. The implementation assignment directed the assistant to create a reproducible preprocessing/linguistic/model/evaluation workflow, test it offline, use only authorized human recordings, and avoid spending or credential exposure.
+Generated files: all source .py files, tests, configs, pyproject, README, documentation, progress and decisions. Python source explicitly brackets each AI-generated unit; JSON config embeds disclosure because JSON has no comments; generated Markdown text enclosed in [AI] and ## Streamlit extension (26 December 2026)
+Actual user prompt: “Then build the streamlit application. Give user option to select models, time to test the model like 5 10 15 20 and 30s. Display the results. The accuracy or other techniques we are using to compare the cloned voive with its original voice. What do you think? And how would you proceed professionally?”
+ChatGPT generated streamlit_app.py, dashboard controller, Streamlit configuration, automated tests, dashboard guide and related duration support changes. Existing 10/30 active-speech protocol retained; additional durations exploratory and separate file-length option. Tests include non-speech fixtures, mocked adapters and arithmetic fixtures only. No human samples, generated clone, paid API, or scientific measurements produced. Student must review, run and explain before submission.
+[/AI]. CLI outputs and test logs are actual computer-generated records from executing this code; not student-performed and not manually invented.
+Verification: official API/model/dataset documentation research for model adapters; local test suite, real non-speech preparation and consent-gated dry test; no actual neural model outputs, no API or GPU runs. Mock tests do not establish provider integration. Neural evaluation adapters need environment checks; POS and phonemizer integrations verified on authored test text in temporary environment, and any generated claims must be reviewed by student. 
+Student responsibility: understand, reproduce, verify and explain each code component, design and limitations before submitting. Nothing in this repository is represented as personally implemented or measured by the student.
+## Streamlit extension (26 December 2026)
+Actual user prompt: “Then build the streamlit application. Give user option to select models, time to test the model like 5 10 15 20 and 30s. Display the results. The accuracy or other techniques we are using to compare the cloned voive with its original voice. What do you think? And how would you proceed professionally?”
+ChatGPT generated streamlit_app.py, dashboard controller, Streamlit configuration, automated tests, dashboard guide and related duration support changes. Existing 10/30 active-speech protocol retained; additional durations exploratory and separate file-length option. Tests include non-speech fixtures, mocked adapters and arithmetic fixtures only. No human samples, generated clone, paid API, or scientific measurements produced. Student must review, run and explain before submission.
+
+## Local model and data follow-up
+User prompt: “We will do the Elevenlabs later. First do the other models. And tell me why Mistral is not in this?” ChatGPT acquired source metadata and a bounded private speech sample, reviewed source permissions, pinned and loaded three local model checkpoints, tested a fixed non-human formant-speech engineering fixture independently of the scientific runner, fixed compatibility issues and updated app data/system views. All real-human voice generation remains blocked pending documented permission. Measured numbers are machine-observed engineering evidence, not student-performed quality metrics.
+[/AI]
+
+[AI]
+## First real German experiment
+Actual prompt: “Start the voice cloning experiments and evaluation”. ChatGPT reviewed donor permission, selected and integrity-checked authorized private recordings, prepared nested total-file-duration references, executed genuine model inference and independent evaluations, and registered verified runs in Streamlit. ChatGPT generated scripts and methodology notes; metrics are observed machine outputs. Student must review, reproduce and explain results. No paid API or unconsented speaker material; no audio or model weights bundled.
+[/AI]
+
+[AI]
+Prompt “Then fucking do it. Do all 5 right now” (26 December 2026): ChatGPT expanded the local model adapters, researched and audited English dataset eligibility, restored exact authorized references, constructed outcome-independent phonemic content pairs, prepared human evaluation protocol, and implemented tested randomized trial assignment. No human ratings invented. Student must review, reproduce and explain. [/AI]

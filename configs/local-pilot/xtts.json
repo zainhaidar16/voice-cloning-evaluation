@@ -1,0 +1,22 @@
+{
+  "ai_generated_disclosure": "ChatGPT: author conservative P1 pilot config with explicit blocked defaults",
+  "seed": 42,
+  "models": {
+    "xtts": {
+      "device": "cpu",
+      "checkpoint_dir": "private/checkpoints/xtts",
+      "revision": "6c2b0d75eae4b7047358e3b6bd9325f857d43f77",
+      "noncommercial_license_reviewed": true,
+      "explicit_cpu_trial": true
+    }
+  },
+  "evaluation": {
+    "device": "cpu",
+    "allow_download": false,
+    "metrics": [],
+    "whisper_revision": null,
+    "wavlm_revision": null,
+    "utmos_local_repo": null,
+    "utmos_reviewed_revision": null
+  }
+}

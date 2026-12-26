@@ -1,0 +1,15 @@
+# [AI] ChatGPT: Streamlit dashboard local/private defaults.
+[server]
+address = "127.0.0.1"
+headless = true
+enableCORS = true
+enableXsrfProtection = true
+[browser]
+gatherUsageStats = false
+[theme]
+base = "light"
+primaryColor = "#146B63"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F5F6"
+textColor = "#172C35"
+font = "sans serif"
