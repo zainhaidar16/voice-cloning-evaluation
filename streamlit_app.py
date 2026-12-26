@@ -53,7 +53,9 @@ if not eligible:
         except Exception as e:
             s=str(e).lower()
             if "gated" in s or "401" in s or "403" in s:st.error("Hugging Face requires an account with access to the English dataset and a valid read token. Use your existing approved account.")
-            else:st.error(f"Dataset setup could not finish: {type(e).__name__}. Check your dataset access and connection.")
+            else:
+                detail=(getattr(e,"name","") or type(e).__name__) if isinstance(e,ModuleNotFoundError) else type(e).__name__
+                st.error(f"Dataset setup could not finish: {detail}. Check your dataset access and connection.")
 group=st.selectbox("Speaker",[(g["dataset"],g["speaker_id"],g["language"]) for g in eligible],
     format_func=lambda x:x[1],placeholder="Load the selected dataset first",disabled=not eligible)
 if group:

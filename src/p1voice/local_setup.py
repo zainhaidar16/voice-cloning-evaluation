@@ -59,13 +59,34 @@ def merge_manifest(ws,source_manifest):
     for row in loaded:authorize(row,provider="local_preparation",hosted=False,permit_hosted=False,base=ws)
     candidate.replace(p)
 
+def download_file(repo,revision,path,target,*,dataset=False,token=None,expected_sha=None,progress=print):
+    """Use HTTPS directly; requests strips credentials on cross-host redirects."""
+    import requests
+    from urllib.parse import quote
+    target=Path(target);target.parent.mkdir(parents=True,exist_ok=True)
+    if target.is_file() and expected_sha and sha256_file(target)==expected_sha:return target
+    root="https://huggingface.co/"+("datasets/" if dataset else "")+repo+"/resolve/"+revision+"/"
+    url=root+quote(path,safe="/")
+    headers={"Authorization":"Bearer "+token} if token else {}
+    tmp=target.with_suffix(target.suffix+".part")
+    try:
+        with requests.get(url,headers=headers,stream=True,timeout=(15,180),allow_redirects=True) as response:
+            if response.status_code in (401,403):raise RuntimeError("Hugging Face gated access denied; enter a read token from an approved account.")
+            response.raise_for_status()
+            with tmp.open("wb") as out:
+                for chunk in response.iter_content(chunk_size=1024*1024):out.write(chunk)
+        if expected_sha and sha256_file(tmp)!=expected_sha:raise RuntimeError("Download checksum mismatch.")
+        tmp.replace(target)
+    finally:
+        if tmp.exists():tmp.unlink()
+    return target
+
 def setup_dataset(ws,language,progress=print,token=None):
-    from huggingface_hub import hf_hub_download
     ws=Path(ws).resolve();ws.mkdir(parents=True,exist_ok=True)
     if language=="de":
         dest=ws/"datasets"/"de";dest.mkdir(parents=True,exist_ok=True)
         progress("Downloading German research dataset")
-        source=Path(hf_hub_download(DATASET,repo_type="dataset",revision=DATA_REV,filename=DATA_FILE,token=False))
+        source=download_file(DATASET,DATA_REV,DATA_FILE,dest/"source.parquet",dataset=True,expected_sha=DATA_SHA)
         if sha256_file(source)!=DATA_SHA:raise RuntimeError("German dataset checksum mismatch")
         evidence=dest/"permission_review.md"
         evidence.write_text("[AI] Previously reviewed German local research source: voluntary adult speech donation for TTS and research, CC0. CC0 public release voluntarily permits unrestricted reuse; this application uses it for noncommercial academic research, with no external inference APIs.\nhttps://zenodo.org/records/5525342\nhttps://community.mozilladatacollective.com/on-contributing-my-thorsten-voice-voice-datasets/\nhttps://www.thorsten-voice.de/en/about/\n",encoding="utf-8")
@@ -79,9 +100,7 @@ def setup_dataset(ws,language,progress=print,token=None):
             trans=transcript_map(raw,speaker)
             progress(f"Downloading nine original English recordings ({speaker})")
             for path in english_paths(speaker):
-                file=Path(hf_hub_download(EN_DATASET,repo_type="dataset",revision=EN_REV,filename=path,token=token or None,cache_dir=str(dest/"hf_cache")))
-                target=source/Path(path).name
-                shutil.copyfile(file,target)
+                target=download_file(EN_DATASET,EN_REV,path,source/Path(path).name,dataset=True,token=token or None)
                 if target.read_bytes()[:4]!=b"RIFF":raise RuntimeError("Downloaded file is not original WAV audio.")
             (source/"transcripts.json").write_text(json.dumps({"speaker":speaker,"transcripts":trans},ensure_ascii=False),encoding="utf-8")
             evidence=dest/"permission_review.md"
@@ -92,7 +111,6 @@ def setup_dataset(ws,language,progress=print,token=None):
     progress(f"{DATA_LABELS[language]} installed and validated")
 
 def setup_models(ws,models,progress=print):
-    from huggingface_hub import snapshot_download
     ws=Path(ws).resolve();ws.mkdir(parents=True,exist_ok=True);target=ws/"runtime.json"
     config=json.loads(target.read_text()) if target.is_file() else json.loads((ROOT/"configs/pilot.json").read_text())
     # Detect device capabilities in a short-lived child; do not retain Torch in the Streamlit server.
@@ -110,9 +128,9 @@ def setup_models(ws,models,progress=print):
         model_id="Qwen/Qwen3-TTS-12Hz-"+("0.6B" if name.endswith("0.6b") else "1.7B")+"-Base"
         hashes=model["checkpoint_sha256"]
         progress(f"Downloading verified {model_id} checkpoint")
-        local=Path(snapshot_download(model_id,revision=model["revision"],allow_patterns=list(hashes)))
+        local=ws/"model_cache"/key
         for p,h in hashes.items():
-            if sha256_file(local/p)!=h:raise RuntimeError("Model checkpoint integrity verification failed.")
+            download_file(model_id,model["revision"],p,local/p,expected_sha=h)
         model["checkpoint_dir"]=str(local)
         model["device"]="cuda:0" if device["cuda"] else "cpu"
         model["explicit_cpu_trial"]=True

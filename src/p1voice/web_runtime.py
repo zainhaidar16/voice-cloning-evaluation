@@ -1,6 +1,6 @@
 # [AI] Bounded web inference worker. No paid inference API. [/AI]
 from __future__ import annotations
-import os,subprocess,sys,time,tempfile
+import os,re,subprocess,sys,time,tempfile
 from pathlib import Path
 import psutil
 ROOT=Path(__file__).resolve().parents[2]
@@ -37,7 +37,10 @@ def launch_test(ws,group,models,durations,basis,progress=print,timeout=900):
                 time.sleep(.2)
             log.seek(0)
             output=log.read().decode("utf-8","replace")
-            if proc.returncode!=0:raise RuntimeError("Model worker failed (exit "+str(proc.returncode)+"). Check model dependencies and server resources.")
+            if proc.returncode!=0:
+                missing=re.search(r'''ModuleNotFoundError: No module named ['"]([A-Za-z0-9_.-]+)['"]''',output)
+                if missing:raise RuntimeError("Missing server dependency: "+missing.group(1))
+                raise RuntimeError("Model worker failed (exit "+str(proc.returncode)+"). Check model dependencies and server resources.")
             paths=[s.split("=",1)[1] for s in output.splitlines() if s.startswith("RUN_DIRECTORY=")]
             if not paths:raise RuntimeError("The model worker returned no run record.")
             path=Path(paths[-1]).resolve()
