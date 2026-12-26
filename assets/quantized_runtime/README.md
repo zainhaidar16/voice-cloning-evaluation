@@ -1,0 +1,7 @@
+# Qwen3-TTS GGUF CPU runtime
+
+Qwen3-TTS models are Apache 2.0. This separate research condition uses the MIT-licensed C++ port by ServeurpersoCom/qwentts.cpp, pinned to f7e9ad57e01b2fb6a3f55785d683e09a19cc0153; GGML submodule 9b044a1dabb929ba14444fab3fdff5ddebe067ee. The small patch caps CPU threads at 2 and the talker context at 1024 (5–30 s reference + fixed short test prompts). The binary is Linux x86_64 only; statically linked; no audio or model weights are embedded. Source: https://github.com/ServeurpersoCom/qwentts.cpp/tree/f7e9ad57e01b2fb6a3f55785d683e09a19cc0153
+
+Rebuild using CMake with `-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_BLAS=OFF -DGGML_OPENMP=OFF -DGGML_BACKEND_DL=OFF -DGGML_AVX2=ON -DGGML_AVX512=OFF -DCMAKE_EXE_LINKER_FLAGS='-static -static-libgcc -static-libstdc++'`, apply `cloud.patch` and build `qwen-tts` with 2 jobs. GNU libc and GNU toolchain system libraries were used in compiling this private research executable; source at https://sourceware.org/git/glibc.git and https://gcc.gnu.org/git.html. MIT license notices included separately. No personal data, private voice, or generated output in the archive.
+
+Quantization source: https://huggingface.co/Serveurperso/Qwen3-TTS-GGUF/tree/b7ee2e8c7459c3bea99da23e3d178125a7d1713c. The app identifies the Q4 model and speaker-embedding-only mode (no ICL text conditioning), so results must not be pooled with full-precision or ICL measurements. The original source samples and held-out comparisons remain unchanged.

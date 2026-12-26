@@ -1,0 +1,27 @@
+diff --git a/src/backend.h b/src/backend.h
+index d73e8d8..0db645c 100644
+--- a/src/backend.h
++++ b/src/backend.h
+@@ -28,8 +28,7 @@ struct BackendPair {
+ // Used for GGML CPU thread count: GEMM shares SIMD units across hyperthreads,
+ // so one thread per physical core is optimal.
+ static int backend_cpu_n_threads(void) {
+-    int n = (int) std::thread::hardware_concurrency() / 2;
+-    return n > 0 ? n : 1;
++    return 2; // P1 Cloud CPU limit; avoid worker oversubscription.
+ }
+ 
+ // Standalone CPU backend via Registry API (DL-safe, no ggml-cpu.h needed).
+diff --git a/src/pipeline-tts.cpp b/src/pipeline-tts.cpp
+index f711e6a..bbc5eb3 100644
+--- a/src/pipeline-tts.cpp
++++ b/src/pipeline-tts.cpp
+@@ -256,7 +256,7 @@ bool pipeline_tts_load(PipelineTTS * pt,
+     // max_new_tokens ~ 1500, so 4096 has 60% headroom). Predictor holds
+     // one frame of 16 sub-steps per slot.
+     if (!kv_cache_init(&pt->talker_kv, pt->talker.num_hidden_layers, pt->talker.num_key_value_heads,
+-                       pt->talker.head_dim, 4096, pt->max_batch, kv_type, pt->backend)) {
++                       pt->talker.head_dim, 1024, pt->max_batch, kv_type, pt->backend)) {
+         ggml_backend_sched_free(pt->sched);
+         pt->sched = NULL;
+         pipeline_codec_free(&pt->codec);

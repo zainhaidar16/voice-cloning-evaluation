@@ -53,7 +53,8 @@ class NeuralEvaluator:
         local=not self.config.get("allow_download",False)
         if name=="wer":
             from transformers import AutoModelForSpeechSeq2Seq,AutoProcessor,pipeline
-            model_id="openai/whisper-large-v3"; rev=self.config.get("whisper_revision")
+            model_id=self.config.get("whisper_model_id","openai/whisper-large-v3"); rev=self.config.get("whisper_revision")
+            if model_id not in {"openai/whisper-base","openai/whisper-large-v3"}:raise RuntimeError("Unsupported Whisper checkpoint")
             if not rev: raise RuntimeError("Pin Whisper revision")
             model=AutoModelForSpeechSeq2Seq.from_pretrained(model_id,revision=rev,local_files_only=local).to(device)
             processor=AutoProcessor.from_pretrained(model_id,revision=rev,local_files_only=local)

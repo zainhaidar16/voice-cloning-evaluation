@@ -10,7 +10,14 @@ def memory_budget():
     for limit,usage in (("/sys/fs/cgroup/memory.max","/sys/fs/cgroup/memory.current"),("/sys/fs/cgroup/memory/memory.limit_in_bytes","/sys/fs/cgroup/memory/memory.usage_in_bytes")):
         try:
             n=int(Path(limit).read_text().strip())
-            if 0<n<1<<60:return n,int(Path(usage).read_text().strip())
+            if 0<n<1<<60:
+                used=int(Path(usage).read_text().strip())
+                # Clean inactive file cache is reclaimable, not actual working memory.
+                stat=Path(usage).with_name("memory.stat")
+                if stat.is_file():
+                    counters=dict(line.split() for line in stat.read_text().splitlines() if len(line.split())==2)
+                    used=max(0,used-int(counters.get("inactive_file",counters.get("total_inactive_file",0))))
+                return n,used
         except (ValueError,OSError):pass
     v=psutil.virtual_memory()
     return int(v.total),int(v.total-v.available)
@@ -21,7 +28,7 @@ def launch_test(ws,group,models,durations,basis,progress=print,timeout=900):
         "--dataset",group[0],"--speaker",group[1],"--language",group[2],
         "--models",*models,"--durations",*map(str,durations),"--basis",basis]
     with tempfile.TemporaryFile(mode="w+b") as log:
-        proc=subprocess.Popen(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,
+        proc=subprocess.Popen(args,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,start_new_session=True,
           env={**os.environ,"OMP_NUM_THREADS":"2","MKL_NUM_THREADS":"2"})
         start=time.monotonic();last=0
         try:
@@ -29,9 +36,9 @@ def launch_test(ws,group,models,durations,basis,progress=print,timeout=900):
                 limit,used=memory_budget()
                 # Allow time to terminate; leave headroom for Streamlit and the OS.
                 if used>limit*0.94 and limit<12*1024**3:
-                    proc.terminate();raise RuntimeError("The hosting server reached its RAM limit before inference finished. No score was generated.")
+                    os.killpg(proc.pid,15);raise RuntimeError("The hosting server reached its RAM limit before inference finished. No score was generated.")
                 if time.monotonic()-start>timeout:
-                    proc.terminate();raise RuntimeError("The actual CPU test exceeded the 15-minute timeout.")
+                    os.killpg(proc.pid,15);raise RuntimeError("The actual CPU test exceeded the 15-minute timeout.")
                 if time.monotonic()-last>15:
                     progress(f"Running on CPU · {int(time.monotonic()-start)} seconds elapsed");last=time.monotonic()
                 time.sleep(.2)
@@ -48,7 +55,7 @@ def launch_test(ws,group,models,durations,basis,progress=print,timeout=900):
             return path
         finally:
             if proc.poll() is None:
-                proc.kill();proc.wait()
+                os.killpg(proc.pid,9);proc.wait()
 
 def runtime_python(ws):
     p=Path(ws)/"engine"/("Scripts/python.exe" if os.name=="nt" else "bin/python")
@@ -57,11 +64,11 @@ def runtime_python(ws):
     return p
 
 
-def ensure_runtime(ws,progress=print):
+def ensure_runtime(ws,progress=print,quantized=False):
     """Use a writable session venv; do not modify Streamlit's read-only system Python."""
     import platform
     engine=Path(ws)/"engine"
-    marker=engine/"ready"
+    marker=engine/("ready-metrics" if quantized else "ready")
     if marker.is_file() and runtime_python(ws).is_file():
         return
     progress("Preparing the model engine on the server…")
@@ -77,8 +84,13 @@ def ensure_runtime(ws,progress=print):
                 message=next((x for x in reversed(lines) if 'ERROR:' in x),'Installation did not complete.')
                 raise RuntimeError(f"{label} could not be installed on Python {platform.python_version()} ({platform.machine()}): {message[:140]}") from e
     install('PyTorch CPU runtime',['--index-url','https://download.pytorch.org/whl/cpu','torch>=2.6,<3','torchaudio>=2.6,<3'])
-    install('Qwen model engine',['qwen-tts==0.1.1'])
-    probe=subprocess.run([exe,'-c','import torch,torchaudio; from qwen_tts import Qwen3TTSModel; print(torch.__version__)'],capture_output=True,text=True,timeout=120)
+    if quantized:
+        install('Evaluation engine',['transformers==4.57.3','accelerate==1.12.0','librosa','soundfile'])
+        probe_command='import torch,torchaudio; from transformers import AutoModelForSpeechSeq2Seq, WavLMForXVector; print(torch.__version__)'
+    else:
+        install('Qwen model engine',['qwen-tts==0.1.1'])
+        probe_command='import torch,torchaudio; from qwen_tts import Qwen3TTSModel; print(torch.__version__)'
+    probe=subprocess.run([exe,'-c',probe_command],capture_output=True,text=True,timeout=120)
     if probe.returncode!=0:
         message=probe.stderr.strip().splitlines()[-1] if probe.stderr.strip() else 'Import failed.'
         raise RuntimeError(f"Model engine could not initialize: {message[:180]}")

@@ -49,13 +49,13 @@ st.divider()
 st.subheader("2. Select the model and recording length")
 left,right=st.columns(2)
 with left:
-    local_models=["qwen-0.6b","qwen-1.7b"]
-    models=st.multiselect("Models",local_models,default=["qwen-0.6b"],format_func=MODEL_LABELS.get)
-    st.caption("Qwen models are available for setup. XTTS and other backbones are not yet configured on this host. ElevenLabs is deferred; Mistral lacks the reference-cloning encoder.")
+    local_models=["qwen-0.6b-q4"]
+    models=st.multiselect("Models",local_models,default=["qwen-0.6b-q4"],format_func=MODEL_LABELS.get)
+    st.caption("Compact Qwen 4-bit runs with speaker embeddings. Full-size models exceed the free server memory. This test uses Whisper Base and WavLM for evaluation.")
 with right:
     durations=st.multiselect("Reference recording lengths",list(DURATIONS),default=[10],format_func=lambda d:f"{d} seconds")
 basis=st.radio("Recording duration",["file","active"],format_func=lambda x:"Total recording length" if x=="file" else "Estimated active speech",horizontal=True)
-if any(m in ("qwen-0.6b","qwen-1.7b") for m in models):
+if any(m.startswith("qwen") for m in models):
     try:
         existing=config_for(ws)
         needs=[m for m in models if m.startswith("qwen") and not existing["models"].get(m,{}).get("checkpoint_dir")]
@@ -63,11 +63,11 @@ if any(m in ("qwen-0.6b","qwen-1.7b") for m in models):
         needs=[m for m in models if m.startswith("qwen")]
     if needs and st.button("Load selected model(s)",key="setup_models"):
         try:
-            from p1voice.local_setup import setup_models
+            from p1voice.local_setup import setup_quantized
             with st.status("Preparing models",expanded=True) as phase:
                 from p1voice.web_runtime import ensure_runtime
-                ensure_runtime(ws,progress=phase.write)
-                setup_models(ws,needs,progress=phase.write)
+                ensure_runtime(ws,progress=phase.write,quantized=True)
+                setup_quantized(ws,progress=phase.write)
                 phase.update(label="Model ready",state="complete")
             st.rerun()
         except Exception as e:st.error(f"Model setup failed: {type(e).__name__}: {str(e).splitlines()[0][:180]}")
@@ -135,7 +135,7 @@ if "current_run" in st.session_state:
                 except Exception as e: st.warning(f"Audio playback unavailable: {str(e).splitlines()[0][:160]}")
             cols=["model","target_s","actual_s","status","test_id","speaker_similarity","wer","cer","generation_s","error"]
             st.dataframe(pd.DataFrame(data).reindex(columns=cols),hide_index=True,width="stretch")
-            st.caption("WER and CER are fractions in the raw table. Missing values are not zero.")
+            st.caption("WER and CER use Whisper Base. Speaker similarity uses WavLM. Missing values are not zero. The compact model uses speaker embeddings, not the reference transcript.")
             csv=directory/"results"/"pilot.csv"
             if csv.is_file():st.download_button("Download current test CSV",csv.read_bytes(),file_name="current_test.csv")
         if st.button("Clear displayed test",key="clear_current"):st.session_state.pop("current_run",None);st.rerun()

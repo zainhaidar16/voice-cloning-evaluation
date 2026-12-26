@@ -137,3 +137,28 @@ def setup_models(ws,models,progress=print):
 def setup(ws,language="de",models=("qwen-0.6b",),progress=print,token=None):
     setup_dataset(ws,language,progress,token)
     setup_models(ws,models,progress)
+
+# Pinned converted weights and a verified portable CPU executable. The two
+# public donor datasets remain the only available reference sources.
+def setup_quantized(ws,progress=print):
+    import platform
+    if platform.system()!='Linux' or platform.machine() not in ('x86_64','AMD64'):
+        raise RuntimeError('The compact web runtime requires Linux x86_64')
+    ws=Path(ws).resolve();root=ws/'model_cache'/'qwen06q4';root.mkdir(parents=True,exist_ok=True)
+    archive=ROOT/'assets'/'qwen_cpp_linux_x86_64.zip'
+    if sha256_file(archive)!='2b104c2ca2b77d230797cc871ef13faa16979c3d7830f44855e4ba1d271d2a40':raise RuntimeError('Compact runtime archive integrity mismatch')
+    exe=root/'qwen-tts'
+    with zipfile.ZipFile(archive) as z:exe.write_bytes(z.read('qwen-tts'))
+    exe.chmod(0o700)
+    exe_sha='a74d33da433f0ac3b70dda5e2e539224d1ab29c5021c1d7057ebb9b320ecec4b'
+    if sha256_file(exe)!=exe_sha:raise RuntimeError('Compact runtime executable integrity mismatch')
+    rev='b7ee2e8c7459c3bea99da23e3d178125a7d1713c'
+    hashes={'qwen-talker-0.6b-base-Q4_K_M.gguf':'4b468ec7b1f62b90ef4ca316c0aa57deadfd54b2cf9651703ea753cedaf04226','qwen-tokenizer-12hz-Q4_K_M.gguf':'cf3788b4d50aaa665fb6e57c170396aae03a3555fea52d2b5d0cda902d658039'}
+    for name,digest in hashes.items():
+        progress('Downloading compact Qwen model' if 'talker' in name else 'Downloading speech decoder')
+        download_file('Serveurperso/Qwen3-TTS-GGUF',rev,name,root/name,expected_sha=digest)
+    target=ws/'runtime.json';cfg=json.loads(target.read_text()) if target.is_file() else json.loads((ROOT/'configs/pilot.json').read_text())
+    cfg['models']['qwen-0.6b-q4']={'checkpoint_dir':str(root),'revision':rev,'checkpoint_sha256':hashes,'engine_exe':str(exe),'engine_sha256':exe_sha,'device':'cpu'}
+    cfg['evaluation'].update(device='cpu',allow_download=True,metrics=['wer','similarity'],defer_metrics=True,whisper_model_id='openai/whisper-base',whisper_revision='e37978b90ca9030d5170a5c07aadb050351a65bb',wavlm_revision='feb593a6c23c1cc3d9510425c29b0a14d2b07b1e')
+    target.write_text(json.dumps(cfg,indent=2),encoding='utf-8')
+    progress('Compact model downloaded and verified')

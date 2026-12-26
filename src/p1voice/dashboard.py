@@ -22,6 +22,7 @@ DURATIONS = (5, 10, 15, 20, 30)
 MODEL_LABELS = {
     "elevenlabs": "ElevenLabs Instant Voice Cloning",
     "qwen-0.6b": "Qwen3-TTS Base 0.6B",
+    "qwen-0.6b-q4": "Qwen3-TTS 0.6B · 4-bit (speaker embedding)",
     "qwen-1.7b": "Qwen3-TTS Base 1.7B",
     "xtts": "XTTS-v2",
     "voxtral": "Mistral Voxtral 4B TTS",

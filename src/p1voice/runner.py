@@ -89,7 +89,10 @@ def run(manifest_path:Path,references_path:Path,config_path:Path,sentences_path:
         raise GateError("Test sentence appears in reference split")
     results=[]; seed=cfg.get("seed",42);run_stamp=datetime.now(timezone.utc).isoformat()
     out.mkdir(parents=True,exist_ok=True)
-    ev=NeuralEvaluator(cfg.get("evaluation",{}))
+    eval_cfg=cfg.get("evaluation",{})
+    deferred=bool(eval_cfg.get("defer_metrics"))
+    ev=NeuralEvaluator(eval_cfg)
+    pending=[]
     for name,model_cfg in cfg["models"].items():
         adapter=adapter_for(name,dict(model_cfg,permit_hosted=allow_hosted and model_cfg.get("permit_hosted",False)))
         prechecked=[]
@@ -165,7 +168,12 @@ def run(manifest_path:Path,references_path:Path,config_path:Path,sentences_path:
                                    output_audio_path=str(p.relative_to(out)),output_sha256=sha256_file(p),
                                    peak_vram_allocated_bytes=int(torch.cuda.max_memory_allocated()) if cuda else None,
                                    peak_vram_reserved_bytes=int(torch.cuda.max_memory_reserved()) if cuda else None,
-                                   generation_resources=mem.result(),**ev.score(a,ref["language"],sent["text"],[r.audio for r in heldout]))
+                                   generation_resources={**mem.result(),**getattr(adapter,"last_resources",{})})
+                        if deferred:
+                            pending.append((row,p,[r.audio for r in heldout]))
+                            row.update(wer=None,cer=None,speaker_similarity=None,predicted_naturalness=None,metric_errors={})
+                        else:
+                            row.update(ev.score(a,ref["language"],sent["text"],[r.audio for r in heldout]))
                     except Exception as exc:
                         row.update(status="failed",stage="generate_or_score",error_type=type(exc).__name__,error=str(exc)[:200])
                     results.append(row);save_results(results,out)
@@ -178,6 +186,20 @@ def run(manifest_path:Path,references_path:Path,config_path:Path,sentences_path:
             save_results(results,out)
         # Clear model/evaluator caches only after completing all requests for that model.
         del adapter
+    if deferred and pending:
+        import gc
+        import torch
+        torch.set_num_threads(2)
+        for metric in eval_cfg.get("metrics",[]):
+            metric_engine=NeuralEvaluator(dict(eval_cfg,metrics=[metric]))
+            for row,p,heldout in pending:
+                score=metric_engine.score(load_audio(p),row["language"],row["generated_sentence"],heldout)
+                row["metric_errors"].update(score.pop("metric_errors",{}))
+                row.update({k:v for k,v in score.items() if v is not None})
+                row["evaluation_checkpoints"]={"whisper":eval_cfg.get("whisper_model_id","openai/whisper-large-v3"),"similarity":"microsoft/wavlm-base-plus-sv"}
+                save_results(results,out)
+            del metric_engine
+            gc.collect()
     save_results(results,out)
     return results
 # ==== End AI-generated ====
