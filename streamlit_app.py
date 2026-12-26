@@ -49,9 +49,9 @@ st.divider()
 st.subheader("2. Select the model and recording length")
 left,right=st.columns(2)
 with left:
-    local_models=list(MODEL_LABELS)
+    local_models=["qwen-0.6b","qwen-1.7b"]
     models=st.multiselect("Models",local_models,default=["qwen-0.6b"],format_func=MODEL_LABELS.get)
-    st.caption("ElevenLabs is deferred; Mistral Voxtral does not currently have a supported reference-cloning encoder.")
+    st.caption("Qwen models are available for setup. XTTS and other backbones are not yet configured on this host. ElevenLabs is deferred; Mistral lacks the reference-cloning encoder.")
 with right:
     durations=st.multiselect("Reference recording lengths",list(DURATIONS),default=[10],format_func=lambda d:f"{d} seconds")
 basis=st.radio("Recording duration",["file","active"],format_func=lambda x:"Total recording length" if x=="file" else "Estimated active speech",horizontal=True)
@@ -75,9 +75,10 @@ cfg=None;matrix=[]
 try:
     cfg=config_for(ws)
     matrix=plan(models,durations,cfg,False)
-    if matrix:
-        df=pd.DataFrame(matrix);df["model"]=df["model"].map(MODEL_LABELS)
-        st.dataframe(df[["model","target_s","status","reason"]].rename(columns={"model":"Model","target_s":"Seconds","status":"Readiness","reason":"Reason"}),hide_index=True,width="stretch")
+    if models and durations and all(cfg["models"].get(m,{}).get("checkpoint_dir") for m in models):
+        st.success("Selected models are prepared. Run the test to measure their performance.")
+    elif models:
+        st.caption("Select Load selected model(s) once to prepare the models on the server.")
 except Exception as e:
     st.error(f"Model configuration unavailable: {str(e).splitlines()[0][:180]}")
 with st.expander("Test sentences"):
@@ -85,7 +86,7 @@ with st.expander("Test sentences"):
         if item["language"]==language: st.write(item["text"])
 st.divider()
 st.subheader("3. Run test")
-disabled=not(group and models and durations and cfg and matrix and all(x["status"]!="Blocked" for x in matrix))
+disabled=not(group and models and durations and cfg and matrix and all(x["status"]!="Blocked" for x in matrix) and all(cfg["models"].get(m,{}).get("checkpoint_dir") for m in models))
 if st.button("Run test",key="run_real",type="primary",disabled=disabled):
     st.session_state.pop("current_run",None)
     try:
