@@ -14,7 +14,13 @@ from p1voice.dashboard import (DURATIONS,MODEL_LABELS,METRICS,ROOT,authorized_au
 st.set_page_config(page_title="Voice Cloning Lab",page_icon="🎙️",layout="wide")
 st.markdown("""<style>.block-container{max-width:1120px;padding-top:2rem}
 [data-testid="stMetric"]{border:1px solid rgba(148,163,184,.24);border-radius:10px;padding:12px}
-h1{letter-spacing:-.03em}</style>""",unsafe_allow_html=True)
+h1{letter-spacing:-.03em}
+[data-baseweb="select"] > div {background-color:#26313A!important;color:#FFFFFF!important;border-color:#637686!important;}
+[data-baseweb="tag"], [data-testid="stMultiSelect"] [data-testid="stTag"] {background-color:#086B62!important;color:#FFFFFF!important;}
+[role="listbox"], [data-baseweb="popover"] [role="listbox"] {background-color:#26313A!important;color:#FFFFFF!important;}
+[role="option"] {background-color:#26313A!important;color:#FFFFFF!important;}
+[role="option"]:hover, [role="option"][aria-selected="true"] {background-color:#124D49!important;color:#FFFFFF!important;}
+</style>""",unsafe_allow_html=True)
 # Every browser session has an isolated temporary workspace.
 if "private_session_directory" not in st.session_state:
     st.session_state["private_session_directory"]=tempfile.TemporaryDirectory(prefix="p1-research-")
@@ -49,18 +55,27 @@ st.divider()
 st.subheader("2. Select the model and recording length")
 left,right=st.columns(2)
 with left:
-    local_models=["qwen-0.6b-q4"]
+    local_models=["elevenlabs","qwen-0.6b","qwen-1.7b","voxtral","xtts","qwen-0.6b-q4"]
     models=st.multiselect("Models",local_models,default=["qwen-0.6b-q4"],format_func=MODEL_LABELS.get)
-    st.caption("Compact Qwen 4-bit runs with speaker embeddings. Full-size models exceed the free server memory. This test uses Whisper Base and WavLM for evaluation.")
+    st.caption("The meeting models remain listed. The additional compact Qwen variant is verified on this free host.")
+    model_limits={
+        "elevenlabs":"ElevenLabs IVC: deferred as requested.",
+        "qwen-0.6b":"Qwen3-TTS 0.6B (full): the live test exceeded server RAM.",
+        "qwen-1.7b":"Qwen3-TTS 1.7B (full): larger than the tested 0.6B model; needs a more capable runtime.",
+        "voxtral":"Mistral Voxtral: the available checkpoint lacks a reference-voice encoder.",
+        "xtts":"XTTS v2: the hosted runtime is not configured yet.",
+    }
+    unavailable=[m for m in models if m in model_limits]
+    for m in unavailable: st.warning(model_limits[m])
 with right:
     durations=st.multiselect("Reference recording lengths",list(DURATIONS),default=[10],format_func=lambda d:f"{d} seconds")
 basis=st.radio("Recording duration",["file","active"],format_func=lambda x:"Total recording length" if x=="file" else "Estimated active speech",horizontal=True)
-if any(m.startswith("qwen") for m in models):
+if "qwen-0.6b-q4" in models:
     try:
         existing=config_for(ws)
-        needs=[m for m in models if m.startswith("qwen") and not existing["models"].get(m,{}).get("checkpoint_dir")]
+        needs=[m for m in models if m=="qwen-0.6b-q4" and not existing["models"].get(m,{}).get("checkpoint_dir")]
     except Exception:
-        needs=[m for m in models if m.startswith("qwen")]
+        needs=[m for m in models if m=="qwen-0.6b-q4"]
     if needs and st.button("Load selected model(s)",key="setup_models"):
         try:
             from p1voice.local_setup import setup_quantized
@@ -75,9 +90,9 @@ cfg=None;matrix=[]
 try:
     cfg=config_for(ws)
     matrix=plan(models,durations,cfg,False)
-    if models and durations and all(cfg["models"].get(m,{}).get("checkpoint_dir") for m in models):
+    if models and not unavailable and durations and all(cfg["models"].get(m,{}).get("checkpoint_dir") for m in models):
         st.success("Selected models are prepared. Run the test to measure their performance.")
-    elif models:
+    elif models and not unavailable:
         st.caption("Select Load selected model(s) once to prepare the models on the server.")
 except Exception as e:
     st.error(f"Model configuration unavailable: {str(e).splitlines()[0][:180]}")
@@ -86,7 +101,7 @@ with st.expander("Test sentences"):
         if item["language"]==language: st.write(item["text"])
 st.divider()
 st.subheader("3. Run test")
-disabled=not(group and models and durations and cfg and matrix and all(x["status"]!="Blocked" for x in matrix) and all(cfg["models"].get(m,{}).get("checkpoint_dir") for m in models))
+disabled=not(group and models and not unavailable and durations and cfg and matrix and all(x["status"]!="Blocked" for x in matrix) and all(cfg["models"].get(m,{}).get("checkpoint_dir") for m in models))
 if st.button("Run test",key="run_real",type="primary",disabled=disabled):
     st.session_state.pop("current_run",None)
     try:

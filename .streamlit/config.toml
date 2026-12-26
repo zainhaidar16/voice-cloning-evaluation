@@ -7,8 +7,8 @@ enableXsrfProtection = true
 gatherUsageStats = false
 [theme]
 base = "dark"
-primaryColor = "#35C5B4"
+primaryColor = "#086B62"
 backgroundColor = "#101418"
-secondaryBackgroundColor = "#1B2229"
-textColor = "#F1F4F7"
+secondaryBackgroundColor = "#26313A"
+textColor = "#FFFFFF"
 font = "sans serif"
