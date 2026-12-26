@@ -13,7 +13,7 @@ from p1voice.dashboard import (DURATIONS,MODEL_LABELS,METRICS,ROOT,authorized_au
 
 st.set_page_config(page_title="Voice Cloning Lab",page_icon="🎙️",layout="wide")
 st.markdown("""<style>.block-container{max-width:1120px;padding-top:2rem}
-[data-testid="stMetric"]{border:1px solid #DDE4E7;border-radius:10px;padding:12px}
+[data-testid="stMetric"]{border:1px solid rgba(148,163,184,.24);border-radius:10px;padding:12px}
 h1{letter-spacing:-.03em}</style>""",unsafe_allow_html=True)
 # Every browser session has an isolated temporary workspace.
 if "private_session_directory" not in st.session_state:
