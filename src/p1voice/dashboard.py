@@ -96,6 +96,8 @@ def plan(models, durations, cfg, allow_hosted=False) -> list[dict]:
                 reason = "Hosted uploads and billing disabled"
             elif model.startswith("qwen") and not model_cfg.get("revision"):
                 reason = "Pin a checkpoint revision in private runtime.json"
+            elif model in ("chatterbox-v3","voxcpm2") and not all((model_cfg.get("checkpoint_dir"),model_cfg.get("revision"),model_cfg.get("checkpoint_sha256"))):
+                reason = "Configure pinned local checkpoint and runtime"
             elif model == "xtts" and not all((model_cfg.get("checkpoint_dir"), model_cfg.get("revision"), model_cfg.get("noncommercial_license_reviewed") is True)):
                 reason = "Local pinned checkpoint and reviewed license required"
             out.append(dict(model=model, target_s=t, condition="primary" if t in (10,30) else "exploratory",

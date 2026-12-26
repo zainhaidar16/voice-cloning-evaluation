@@ -2,7 +2,7 @@
 # Reproduce the workflow
 
 ## Independent environments
-Core tested with Python 3.12.16; see `results/logs/environment.txt` for versions. Install the core first. Use one fresh environment per model family; do not assume all dependency versions can be installed together.
+Core supports Python 3.10–3.12. Use Python 3.12 for the dashboard. Install the core first. Use one fresh environment per model family; do not assume all dependency versions can be installed together.
 
 - Qwen: follow https://github.com/QwenLM/Qwen3-TTS, install its published `qwen-tts` package and compatible PyTorch. Start with 0.6B on GPU; CPU explicit trial only, no performance claim. Set immutable HF revision in config. The provided model code uses the Base model and ICL prompt with transcript (not x-vector-only).
 - XTTS: follow https://github.com/idiap/coqui-ai-TTS and https://huggingface.co/coqui/XTTS-v2. Install maintained `coqui-tts` in separate environment with compatible PyTorch. Download official checkpoint into private directory, record exact commit and checksums; review Coqui noncommercial terms. Model cap fixed at 30 seconds; active 30s may exceed total 30s due to pauses, so that condition will be blocked instead of silently clipped. Use separately predeclared common-duration/file-length analysis if necessary.

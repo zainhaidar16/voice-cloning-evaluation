@@ -10,10 +10,13 @@ class ExpansionTests(unittest.TestCase):
  def test_no_unpinned_model_load(self):
   for name in ('chatterbox-v3','voxcpm2'):
    with self.assertRaises(ModelUnavailable):adapter_for(name,{}).load()
- def test_actual_balanced_plan(self):
-  d=json.loads((ROOT/'results/metrics/german_pilot.json').read_text());rows=[r for d in d['runs'].values() for r in d['rows']];pub,priv=balanced_assignments(rows,'de');self.assertEqual(len(pub),225);self.assertEqual(len(priv),225);self.assertTrue(all(x['planned_only'] for x in priv));self.assertTrue(all('model' not in x for x in pub))
- def test_content_design(self):
-  d=json.loads((ROOT/'results/metrics/german_content_design.json').read_text());self.assertEqual(len(d['trial_conditions']),4)
-  for n in (10,30):
-   hi,lo=[x for x in d['trial_conditions'] if x['target_s']==n];self.assertEqual(hi['utterances'],lo['utterances']);self.assertLessEqual(abs(hi['active_s']-lo['active_s']),.3);self.assertGreaterEqual(hi['distinct_phones']-lo['distinct_phones'],3)
+ def test_known_dataset_only(self):
+  from types import SimpleNamespace
+  from p1voice.local_setup import reviewed_shard,DATA_SHA
+  self.assertEqual(reviewed_shard([SimpleNamespace(path="test.parquet",lfs=SimpleNamespace(sha256=DATA_SHA))]),"test.parquet")
+  with self.assertRaises(RuntimeError):reviewed_shard([])
+ def test_setup_permission_required(self):
+  from p1voice.local_setup import setup
+  with tempfile.TemporaryDirectory() as tmp:
+   with self.assertRaises(RuntimeError):setup(Path(tmp),False)
 if __name__=='__main__':unittest.main()

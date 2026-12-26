@@ -27,3 +27,5 @@ dist/
 # Keep blinded condition mappings and transient dashboard startup logs local
 results/listener/private_blind_key_PLAN_ONLY.csv
 results/logs/dashboard_server_start.txt
+
+results/

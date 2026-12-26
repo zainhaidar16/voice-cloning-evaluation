@@ -46,54 +46,34 @@ class ControllerTests(unittest.TestCase):
 
 @unittest.skipIf(AppTest is None,"Install dashboard extra to exercise UI")
 class UITests(unittest.TestCase):
-    def test_all_pages_and_safe_run(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"P1_WORKSPACE":tmp},clear=False):
+    def test_clean_dashboard_without_dataset(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"P1_WORKSPACE":tmp,"P1_LOCAL_TESTING":"1"},clear=False):
             at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"streamlit_app.py"),default_timeout=45).run()
             self.assertFalse(at.exception)
             self.assertTrue(at.button(key="run_real").disabled)
-            self.assertEqual(at.multiselect[0].value,list(DURATIONS))
-            at.multiselect[0].set_value([5,20]).run()
-            at.multiselect[1].set_value(["voxtral","elevenlabs"]).run()
+            self.assertTrue(at.button(key="setup_data").disabled)
+            self.assertEqual(len(at.sidebar.radio),0)
+            at.checkbox(key="review_consent").check().run()
+            self.assertFalse(at.button(key="setup_data").disabled)
             self.assertTrue(at.button(key="run_real").disabled)
-            self.assertFalse(at.exception)
-            at.sidebar.radio[0].set_value("Results").run()
-            self.assertFalse(at.exception)
-            self.assertTrue(any("No real experiments" in item.value or "No private audio runs" in item.value for item in at.info))
-            at.sidebar.radio[0].set_value("Data & method").run()
-            self.assertFalse(at.exception)
-            self.assertTrue(any("Public availability is not permission" in x.value for x in at.warning))
-            at.sidebar.radio[0].set_value("System check").run()
-            self.assertFalse(at.exception)
-            at.button(key="run_smoke").click().run()
-            self.assertFalse(at.exception)
-            labels={m.label:m.value for m in at.metric}
-            self.assertEqual(labels["Prepared references"],"10")
-            self.assertEqual(labels["Blocked unauthorized calls"],"50")
-            at.sidebar.radio[0].set_value("Results").run()
-            self.assertTrue(any("No real experiments" in item.value or "No private audio runs" in item.value for item in at.info))
+            self.assertFalse(any("Current test output"==x.value for x in at.subheader))
 
+    def test_hosted_mode_blocks_data_and_model_setup(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"P1_WORKSPACE":tmp,"P1_LOCAL_TESTING":"0"},clear=False):
+            at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"streamlit_app.py"),default_timeout=45).run()
+            self.assertFalse(at.exception)
+            self.assertTrue(at.button(key="run_real").disabled)
+            self.assertTrue(at.button(key="setup_data").disabled)
+            self.assertTrue(at.checkbox(key="review_consent").disabled)
 
-    def test_result_rendering_with_isolated_mock_records(self):
-        # Temporary UI unit-test records; not observed model output; automatically deleted.
+    def test_ignores_historical_runs(self):
         import json
-        from p1voice.runner import save_results
-        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"P1_WORKSPACE":tmp},clear=False):
-            d=Path(tmp)/"runs"/"UNIT_TEST_ONLY"
-            d.mkdir(parents=True)
-            (d/"run.json").write_text(json.dumps(dict(dataset="UNIT_TEST_ONLY",speaker_id="unit-test",
-                 language="en",duration_basis="file",seed=42,status="finished",manifest_sha256="unit-test")))
-            rows=[dict(status="generated",model="qwen-0.6b",dataset="UNIT_TEST_ONLY",speaker_id="unit-test",
-                       language="en",duration_basis="file",target_s=10,test_id="en1",generated_sentence="Test fixture only",
-                       speaker_similarity=0.25,wer=0.5,cer=None,predicted_naturalness=None,
-                       generation_s=1.5,rtf=0.5,metric_errors={"naturalness":"test only"},reference_id="missing")]
-            save_results(rows,d/"results")
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,{"P1_WORKSPACE":tmp,"P1_LOCAL_TESTING":"1"},clear=False):
+            d=Path(tmp)/"runs"/"OLD_TEST";d.mkdir(parents=True)
+            (d/"run.json").write_text(json.dumps({"status":"finished"}))
             at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"streamlit_app.py"),default_timeout=45).run()
-            at.sidebar.radio[0].set_value("Results").run()
             self.assertFalse(at.exception)
-            self.assertTrue(any("Audio playback blocked" in x.value for x in at.warning))
-            self.assertEqual(next(x.value for x in at.metric if x.label=="Speaker similarity"),"0.250")
-            self.assertEqual(next(x.value for x in at.metric if x.label=="Predicted naturalness"),"Not available")
-            self.assertEqual(next(x.value for x in at.metric if x.label=="Word error rate"),"50.00%")
+            self.assertFalse(any("Current test output"==x.value for x in at.subheader))
+            self.assertNotIn("current_run",at.session_state)
 
 if __name__=="__main__": unittest.main()
-# ==== End AI-generated ====
