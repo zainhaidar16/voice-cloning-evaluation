@@ -19,3 +19,11 @@ python -m unittest discover -s tests -v
 These tests verify logic and consent gates; they do not represent measured cloning performance. See AI_USAGE.md for disclosure and docs/reproduction.md for protocol.
 
 [AI] This research implementation requires student review and explanation before submission. [/AI]
+
+## Record your own voice
+
+In **Sample source**, choose **Record my voice**, then German or English. Record complete reference utterances in a quiet room with the same microphone and distance. Enter the exact spoken transcript and select **Use my recording**, which confirms you are an adult using your own voice for this session's research. Also record at least one separate evaluation sentence using the **Independent evaluation** option. Reference and evaluation clips must be independent; evaluation recordings are not fed into the cloning prompt.
+
+Choose 5, 10, 15, 20 or 30 seconds. The app displays the measured prepared file length and estimated active speech, and checks whether whole reference utterances can meet each selected duration within ±0.3 seconds. Record additional complete clips or retry a clip if a target is unavailable. The 10/30-second conditions remain primary. The normal model setup and genuine run pipeline then generate audio and calculate the same evaluation metrics. The session keeps recordings separate from public datasets; **Clear my recordings for this language** removes session recordings and related runs. Microphone recording does not enable any external hosted API or remove model runtime restrictions.
+
+[AI] Microphone functionality was implemented with ChatGPT based on the P1 recording/evaluation requirements. [/AI]
