@@ -66,7 +66,7 @@ if any(m in ("qwen-0.6b","qwen-1.7b") for m in models):
             from p1voice.local_setup import setup_models
             with st.status("Preparing models",expanded=True) as phase:
                 from p1voice.web_runtime import ensure_runtime
-                ensure_runtime(progress=phase.write)
+                ensure_runtime(ws,progress=phase.write)
                 setup_models(ws,needs,progress=phase.write)
                 phase.update(label="Model ready",state="complete")
             st.rerun()

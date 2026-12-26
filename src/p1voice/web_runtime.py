@@ -17,7 +17,7 @@ def memory_budget():
 
 def launch_test(ws,group,models,durations,basis,progress=print,timeout=900):
     # Same hosted app, one isolated process per test. Keep app alive on OOM risk.
-    args=[sys.executable,str(ROOT/"scripts/run_web_test.py"),"--workspace",str(ws),
+    args=[str(runtime_python(ws)),str(ROOT/"scripts/run_web_test.py"),"--workspace",str(ws),
         "--dataset",group[0],"--speaker",group[1],"--language",group[2],
         "--models",*models,"--durations",*map(str,durations),"--basis",basis]
     with tempfile.TemporaryFile(mode="w+b") as log:
@@ -50,32 +50,37 @@ def launch_test(ws,group,models,durations,basis,progress=print,timeout=900):
             if proc.poll() is None:
                 proc.kill();proc.wait()
 
-def ensure_runtime(progress=print):
-    """Install the compatible CPU wheel on the Streamlit server, not the visitor's computer."""
-    from importlib.util import find_spec
-    from importlib import invalidate_caches
+def runtime_python(ws):
+    p=Path(ws)/"engine"/("Scripts/python.exe" if os.name=="nt" else "bin/python")
+    if not p.is_file():
+        raise RuntimeError("The server model engine has not been prepared. Choose Load selected model(s).")
+    return p
+
+
+def ensure_runtime(ws,progress=print):
+    """Use a writable session venv; do not modify Streamlit's read-only system Python."""
     import platform
-    if all(find_spec(name) is not None for name in ('torch','torchaudio','qwen_tts','transformers')):
+    engine=Path(ws)/"engine"
+    marker=engine/"ready"
+    if marker.is_file() and runtime_python(ws).is_file():
         return
     progress("Preparing the model engine on the server…")
+    if not engine.exists() or not (engine/("Scripts/python.exe" if os.name=="nt" else "bin/python")).is_file():
+        subprocess.run([sys.executable,"-m","venv","--system-site-packages",str(engine)],check=True,timeout=120,capture_output=True,text=True)
+    exe=str(runtime_python(ws))
     def install(label, packages):
         with tempfile.TemporaryFile(mode='w+b') as log:
             try:
-                subprocess.run([sys.executable,'-m','pip','install','--disable-pip-version-check','--no-cache-dir','--prefer-binary',*packages],stdout=log,stderr=subprocess.STDOUT,check=True,timeout=600)
+                subprocess.run([exe,'-m','pip','install','--disable-pip-version-check','--no-cache-dir','--prefer-binary',*packages],stdout=log,stderr=subprocess.STDOUT,check=True,timeout=600)
             except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as e:
                 log.seek(0); lines=log.read().decode('utf-8','replace').splitlines()
                 message=next((x for x in reversed(lines) if 'ERROR:' in x),'Installation did not complete.')
                 raise RuntimeError(f"{label} could not be installed on Python {platform.python_version()} ({platform.machine()}): {message[:140]}") from e
-    # The CPU-only index chooses matching Torch/TorchAudio wheels compatible with
-    # the actual host's Python and platform. Do not request a literal +cpu build.
-    if not all(find_spec(name) is not None for name in ('torch','torchaudio')):
-        install('PyTorch CPU runtime',['--index-url','https://download.pytorch.org/whl/cpu','torch>=2.6,<3','torchaudio>=2.6,<3'])
-        invalidate_caches()
+    install('PyTorch CPU runtime',['--index-url','https://download.pytorch.org/whl/cpu','torch>=2.6,<3','torchaudio>=2.6,<3'])
     install('Qwen model engine',['qwen-tts==0.1.1'])
-    invalidate_caches()
-    # Verify both imports inside a child process to keep model memory out of the UI.
-    probe=subprocess.run([sys.executable,'-c','import torch,torchaudio; from qwen_tts import Qwen3TTSModel; print(torch.__version__)'],capture_output=True,text=True,timeout=120)
+    probe=subprocess.run([exe,'-c','import torch,torchaudio; from qwen_tts import Qwen3TTSModel; print(torch.__version__)'],capture_output=True,text=True,timeout=120)
     if probe.returncode!=0:
         message=probe.stderr.strip().splitlines()[-1] if probe.stderr.strip() else 'Import failed.'
         raise RuntimeError(f"Model engine could not initialize: {message[:180]}")
+    marker.write_text(probe.stdout.strip(),encoding='utf-8')
     progress("Model engine installed on the server")
